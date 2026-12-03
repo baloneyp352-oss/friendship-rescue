@@ -5,7 +5,7 @@
 // The Anthropic API key stays on the server (env var ANTHROPIC_API_KEY).
 import Anthropic from "@anthropic-ai/sdk";
 import { createRequire } from "node:module";
-import { allow, clientIp, redisReady } from "../lib/redis.js";
+import { allow, clientIp, redis, redisReady } from "../lib/redis.js";
 
 const require = createRequire(import.meta.url);
 const story = require("../lib/story.json");
@@ -66,6 +66,12 @@ Kate's new message, written by the student (judge only this):
 <<<${text}>>>`;
 }
 
+const NO_CREDIT_KEY = "fr:nocredit";
+async function noCredit() {
+  if (!redisReady) return false;
+  try { return Boolean(await redis("GET", NO_CREDIT_KEY)); } catch { return false; }
+}
+
 async function ask(params) {
   try {
     // Server-side fallback: if the model declines, the API retries on a fallback model in the same call.
@@ -78,9 +84,10 @@ async function ask(params) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "GET") return res.status(200).json({ ai: hasKey });
+  if (req.method === "GET") return res.status(200).json({ ai: hasKey && !(await noCredit()) });
   if (req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ error: "method_not_allowed" }); }
   if (!hasKey) return res.status(503).json({ error: "no_api_key" });
+  if (await noCredit()) return res.status(503).json({ error: "no_credit" });
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const sc = SCENES[body.sceneId];
@@ -113,7 +120,15 @@ export default async function handler(req, res) {
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
     if (e instanceof Anthropic.AuthenticationError) { console.error("Bad ANTHROPIC_API_KEY"); return res.status(503).json({ error: "bad_api_key" }); }
-    if (e instanceof Anthropic.APIError) { console.error("Anthropic API error", e.status, e.message); return res.status(502).json({ error: /credit balance/i.test(e.message) ? "no_credit" : "upstream_error", status: e.status ?? null }); }
+    if (e instanceof Anthropic.APIError) {
+      console.error("Anthropic API error", e.status, e.message);
+      if (/credit balance/i.test(e.message)) {
+        // Remember for 10 minutes so the page stays in simple mode instead of waiting for failing calls.
+        if (redisReady) await redis("SET", NO_CREDIT_KEY, "1", "EX", 600).catch(() => {});
+        return res.status(503).json({ error: "no_credit" });
+      }
+      return res.status(502).json({ error: "upstream_error", status: e.status ?? null });
+    }
     console.error("judge error", e);
     return res.status(500).json({ error: "server_error" });
   }

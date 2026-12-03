@@ -374,25 +374,181 @@ const CANNED = {
 };
 const GENERIC_WHY = { good: "Kind and clear words. Anna feels better.", risky: "Not very kind. Anna is still unsure.", bad: "This sounds rude. Anna feels hurt.", unclear: "Anna didn't understand. Write a sentence in English." };
 const GENERIC_RU = { good: "Добрые и понятные слова.", risky: "Не очень по-дружески — рискованно.", bad: "Звучит грубо, Анна обиделась.", unclear: "Напиши предложение по-английски." };
+/* ---- simple mode: reads meaning from phrases, synonyms and typical A2 mistakes (no AI needed) ---- */
+const TYPOS = {
+  im: "i am", iam: "i am", dont: "do not", didnt: "did not", doesnt: "does not", cant: "can not", cannot: "can not", wont: "will not",
+  isnt: "is not", wasnt: "was not", arent: "are not", werent: "were not", havent: "have not", ive: "i have", youre: "you are", ill: "i will",
+  lets: "let us", thats: "that is", its: "it is", whats: "what is", u: "you", ur: "your", r: "are", pls: "please", plz: "please",
+  sory: "sorry", sorri: "sorry", soory: "sorry", sorryy: "sorry", srry: "sorry", sry: "sorry", sowwy: "sorry", apologise: "apologize",
+  freind: "friend", frend: "friend", freinds: "friends", frends: "friends", realy: "really", relly: "really",
+  becouse: "because", beacuse: "because", becuse: "because", bcs: "because", coz: "because", cuz: "because", cos: "because",
+  tommorow: "tomorrow", tomorow: "tomorrow", tommorrow: "tomorrow", tmrw: "tomorrow", mesage: "message", messege: "message", msg: "message",
+  lisen: "listen", listn: "listen", undestand: "understand", understend: "understand", togeter: "together", togather: "together",
+  promis: "promise", wanna: "want to", gonna: "going to", gotta: "have to", thx: "thanks", ty: "thank you", pic: "photo", pics: "photos",
+  bday: "birthday", ok: "okay", okey: "okay", k: "okay", kk: "okay", mom: "mum", mother: "mum", invitation: "invite", invited: "invite",
+  forgiv: "forgive", importent: "important", secrit: "secret", sekret: "secret", trusted: "trust", trusting: "trust", supported: "support"
+};
+function canon(text) {
+  let t = String(text || "").toLowerCase().replace(/[’‘`]/g, "'")
+    .replace(/won't/g, "will not").replace(/can't/g, "can not").replace(/n't\b/g, " not")
+    .replace(/'m\b/g, " am").replace(/'re\b/g, " are").replace(/'ll\b/g, " will").replace(/'ve\b/g, " have").replace(/'d\b/g, " would")
+    .replace(/\blet's\b/g, "let us").replace(/'s\b/g, " is")
+    .replace(/[^a-z0-9 ]+/g, " ").replace(/([a-z])\1{2,}/g, "$1$1");
+  return " " + t.split(/\s+/).filter(Boolean).map(w => TYPOS[w] || w).join(" ") + " ";
+}
+// Common English words, to tell English from random letters or another language.
+const EN_WORDS = new Set(("a about after again all always am an and angry anna anything are as ask at away back bad be because been before believe best better big busy but buy by call called can come concert cool could day did do does dont done down each every everything face feel felt find for forgive friend friends from fun get give go going good got had happy has have he hear help her here hi hello him his home how hurt i if important in invite is it just keep kate know last let like listen little look lot love make me mean meet message met mind miss mistake more my need never new next nice no not nothing now of oh okay on one only or other our out party phone photo photos please problem promise really right sad said say secret see send sent share she should so some something sorry still stop sure talk tell than thank thanks that the them then there they thing think this time to today together told tomorrow too trust understand up upset us very want was we well were what when where who why will with without would wrong yeah yes yesterday you your").split(" "));
+const STOP = new Set("the and are you your for not was were have has had this that with can will what why how who but all from they them our its there here then than just very really too also did does when where would could should about".split(" "));
+const CUES = [
+  ["blame", -11, /\b(not my fault|it is not me|not because of me)\b/],
+  // [reason, weight, regex] — positive weight = kind, negative = hurts the friendship
+  ["notsorry", -12, /\b(not|never) sorry\b|\bwhy (should|would) i (say )?sorry\b|\bi am not apologiz/],
+  ["apology", 7, /\b(sorry|apologize|apology|forgive me|my fault|my mistake|i was wrong|i feel bad|i feel terrible)\b/],
+  ["listen", 6, /\b(i am listening|listen to you|tell me (what|more|everything|about|please)|please tell me|what happened|how do you feel|how are you|are you okay|i want to (know|hear|understand)|i hear you|talk to me)\b/],
+  ["empathy", 5, /\b(i understand|understand you|understand how|i know how you feel|you felt|you feel|that is sad|it is sad|must be (hard|sad|difficult)|you were (sad|lonely|alone)|you are (sad|upset|lonely)|feel lonely)\b/],
+  ["explain", 6, /\b(misunderstanding|message did not (arrive|come|send|go)|did not (get|receive|see|arrive)|not (arrive|delivered)|phone (was|is) (off|broken|dead)|no internet|my phone|i (sent|send|wrote|write) (you|a message|my message)|i did invite|i (wanted|want) to invite|i invite you|here is my message|look at my message|it was a mistake|i did not see your call|i did not hear)\b/],
+  ["plan", 4, /\b(let us|can we (talk|meet|see)|we (should|can|could|will) (talk|meet|go|do|spend|see)|meet|face to face|next time|tomorrow|this weekend|together|i will (call|buy|invite|take|come|be|spend|help|keep|tell you|never|always|try|fix|show)|promise|coffee|cinema|ice cream|go out|every day)\b/],
+  ["warm", 5, /\b(best friend|close friend|my friend|good friend|you are important|important to me|miss you|i love you|i care|you matter|our friendship|i trust you|trust me|support|count on me|you can count|i am here|always here|for you|i am with you|you are not alone|lose you|hug)\b/],
+  ["honest", 5, /\b(keep (your|a|the|this|my|it|our) secret|keep it secret|i will not tell|never tell|i (never|did not) (talk|speak|say|said) (about )?you|not true|i did not say (that|it|anything)|i would never|it is a lie|they lie|i never talk|believe me)\b/],
+  ["agree", 4, /\b(you are right|she is right|maya is right|of course|yes of course|sure you can|absolutely|you can share|you can tell me|yes you can|i agree)\b/],
+  ["thanks", 2, /\b(thank you|thanks)\b/],
+  ["dismiss", -13, /\b(not my problem|whatever|i do not care|who cares|so what|i do not want to (hear|talk|listen|know)|leave me alone|go away|shut up|forget it|i do not need you|get over it|stop (it|crying|complaining|talking)|not interested|i have no time for|deal with it|bye)\b/],
+  ["blame", -11, /\b(your fault|you always|you never|you are (crazy|stupid|jealous|annoying|boring|dramatic|silly|mad|wrong|too)|are you jealous|jealous|it is your problem|your problem|block|drama|you started|because of you|you should (stop|calm|relax|block))\b/],
+  ["rude", -14, /\b(stupid|idiot|dumb|hate|ugly|loser|fool|shut|stfu|wtf|damn)\b/],
+  ["joke", -9, /\b(it was a joke|just a joke|maybe i did|i was joking|joking|lol|haha|hahaha|lmao)\b/],
+  ["excuse", -9, /\b(i was busy|i am busy|i had no time|no time|new friends|other friends|better friends|i forgot about you|i did not want to invite)\b/],
+  ["revenge", -7, /\b(i will find (them|him|her)|find them|who told you|i will (kill|hit|punish)|revenge)\b/],
+  ["gossip", -7, /\b(tell (my|your|our) (sister|mum|brother|friend|friends|dad)|tell everyone|tell somebody|tell someone)\b/],
+  ["calm", -5, /\b(calm down|relax|chill|it is nothing|no big deal|not a big deal|it is not important|why are you (angry|sad|upset|so))\b/],
+  ["unsure", -3, /\b(maybe|i do not know|not sure|i guess|probably|kind of)\b/]
+];
+const SCENE_CUES = {
+  s1: /\b(talk|call|explain|sorry)\b/, s2: /\b(what happened|lonely|did not answer|sorry you)\b/,
+  s3: /\b(message|invite|did not arrive|misunderstanding)\b/, s4: /\b(meet|talk|go|ticket|cinema|coffee|tomorrow|together|weekend)\b/,
+  s5: /\b(never|not true|did not|secret|trust)\b/, b1: /\b(more time|spend time|right|together|get along)\b/,
+  b2: /\b(of course|count on me|share|tell me|help|secret|here for you|yes)\b/
+};
+const REASONS = {
+  apology: ["You said sorry. That helps a lot.", "Ты извинилась — это очень помогает."],
+  listen: ["You asked and listened. Anna feels heard.", "Ты слушаешь Анну — ей это важно."],
+  empathy: ["You understand her feelings. Very kind.", "Ты понимаешь её чувства — это по-доброму."],
+  explain: ["You explained calmly what happened.", "Ты спокойно объяснила, что случилось."],
+  plan: ["You offered a plan. Good idea!", "Ты предложила план — отлично."],
+  warm: ["Warm words. Anna feels important.", "Тёплые слова — Анна чувствует, что важна."],
+  honest: ["Honest and loyal. Anna can trust you.", "Честно и верно — тебе можно доверять."],
+  agree: ["You agreed and supported her.", "Ты согласилась и поддержала её."],
+  thanks: ["Polite and kind.", "Вежливо и по-доброму."],
+  scene: ["You answered what Anna asked. Good.", "Ты ответила на то, о чём спросила Анна."],
+  example: ["This is close to a good answer.", "Это похоже на хороший ответ."],
+  dismiss: ["You don't care about her feelings.", "Звучит так, будто тебе всё равно."],
+  blame: ["You blame Anna. She feels attacked.", "Ты обвиняешь Анну — ей обидно."],
+  rude: ["Rude words hurt a friend.", "Грубые слова ранят друга."],
+  joke: ["A joke is not good here. Anna is sad.", "Шутка тут не к месту — Анне грустно."],
+  excuse: ["An excuse is not an apology.", "Это отговорка, а не извинение."],
+  revenge: ["Anger is not the answer here.", "Злость тут не поможет."],
+  gossip: ["A secret is a secret. Don't tell others.", "Секрет — это секрет, не рассказывай другим."],
+  calm: ["'Calm down' can sound cold.", "«Успокойся» звучит холодно."],
+  unsure: ["Not sure or a bit cold. Anna is unsure.", "Неуверенно — Анна сомневается."],
+  notsorry: ["That is not a real apology.", "Это не настоящее извинение."],
+  shout: ["It sounds like shouting.", "Похоже на крик."],
+  mixed: ["Good start, but the other part hurts.", "Хорошее начало, но другая часть обидная."],
+  neutral: ["Show your feelings: say sorry, listen or make a plan.", "Покажи чувства: извинись, выслушай или предложи план."],
+  short: ["Too short. Write a full sentence.", "Слишком коротко — напиши целое предложение."]
+};
+const REPLIES = {
+  apology: ["Thank you for saying sorry. 🙂", "OK… I accept your apology."],
+  listen: ["Thanks for listening. It means a lot.", "OK… I'll tell you everything."],
+  empathy: ["Yes, that's how I felt. Thank you.", "Thanks. You really understand me."],
+  explain: ["Oh! I didn't know that.", "Really? So it was a misunderstanding?"],
+  plan: ["OK, I like that idea. 🙂", "That sounds good to me."],
+  warm: ["Aww, you're important to me too. ❤️", "That's so nice to hear."],
+  honest: ["OK. I believe you.", "Thank you. I trust you."],
+  agree: ["Thanks. I feel better now.", "Good. I knew I could count on you."],
+  dismiss: ["Wow. So you don't care. 😠", "Fine. Forget it."],
+  blame: ["Me?! That's not fair! 😤", "Why are you blaming me?"],
+  rude: ["That really hurts. 😠", "I can't believe you said that."],
+  joke: ["It's not funny to me. 😒", "A joke? Really?"],
+  excuse: ["Busy? Too busy for me? 😕", "That's not a good reason."],
+  gossip: ["No! It's a secret! 😟", "Please don't tell anyone."],
+  revenge: ["Please don't. I don't want a fight. 😟"],
+  notsorry: ["That's not a real sorry. 😒"],
+  mixed: ["Hmm… you started well, but… 😕"],
+  short: ["Hmm? Can you say more? 🤔"]
+};
+// Light grammar help for typical A2 mistakes. Returns "" when nothing changed in the words.
+function simpleFix(text) {
+  const map = { i: "I", im: "I'm", ive: "I've", dont: "don't", didnt: "didn't", doesnt: "doesn't", cant: "can't", wont: "won't",
+    isnt: "isn't", wasnt: "wasn't", arent: "aren't", havent: "haven't", youre: "you're", thats: "that's", lets: "let's", whats: "what's", u: "you", ur: "your",
+    pls: "please", plz: "please", sory: "sorry", sorri: "sorry", soory: "sorry", freind: "friend", frend: "friend", freinds: "friends", frends: "friends",
+    realy: "really", becouse: "because", beacuse: "because", becuse: "because", tommorow: "tomorrow", tomorow: "tomorrow", tommorrow: "tomorrow",
+    mesage: "message", messege: "message", undestand: "understand", understend: "understand", togeter: "together", togather: "together", promis: "promise" };
+  let f = String(text || "").trim().replace(/\s+/g, " ")
+    .replace(/[A-Za-z']+/g, w => { const k = w.toLowerCase().replace(/'/g, ""); return map[k] || w; })
+    .replace(/\b(I|you|we|they) (am|is) agree\b/gi, "$1 agree").replace(/\bI am agree\b/g, "I agree")
+    .replace(/\byou was\b/gi, "you were").replace(/\bwe was\b/gi, "we were").replace(/\bthey was\b/gi, "they were")
+    .replace(/\b(he|she|it) don't\b/gi, "$1 doesn't").replace(/\b(I|you|we|they) doesn't\b/gi, "$1 don't")
+    .replace(/\bdidn't (went|came|saw|called|answered|sent|knew|wanted)\b/gi, (m, v) => "didn't " + ({ went: "go", came: "come", saw: "see", called: "call", answered: "answer", sent: "send", knew: "know", wanted: "want" })[v.toLowerCase()])
+    .replace(/\bcan (went|came|called|talked)\b/gi, (m, v) => "can " + ({ went: "go", came: "come", called: "call", talked: "talk" })[v.toLowerCase()])
+    .replace(/\bI (?:am )?forget to\b/g, "I forgot to");
+  f = f.charAt(0).toUpperCase() + f.slice(1);
+  const words = s => s.toLowerCase().replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
+  return words(f) === words(text) ? "" : f;
+}
 function heuristicJudge(sc, text) {
-  const t = norm(text), pick = a => a[Math.floor(Math.random() * a.length)];
-  const mk = (tag, delta, why) => ({ tag, delta, why: why || GENERIC_WHY[tag], ru: GENERIC_RU[tag], fix: "", reply: pick(CANNED[tag]) });
-  if (/[а-яё]/i.test(text)) return mk("unclear", 0, "Please write in English. You can do it!");
-  if (t.split(" ").filter(w => /[a-z]/.test(w)).length < 2) return mk("unclear", 0);
-  const bad = /(not my problem|jealous|block|never trust|it was a joke|whatever|don t care|dont care|shut up|stupid|hate you|always argue|i was busy|new friends|don t want to hear|leave me alone|your fault|you are crazy|go away)/;
-  const risky = /(who told|find them|tell my sister|tell my mom|should stop|maybe|i don t know|not sure|calm down|relax|it s nothing|no big deal)/;
-  const goodRe = /(sorry|apologi|listen|understand|misunderstanding|we should|let s|i ll|i will|promise|trust|support|close friend|miss you|of course|my message|keep your secret|keep a secret|count on me|share|together|love you|best friend|forgive|my fault|explain)/g;
-  if (bad.test(t)) return mk("bad", -15);
-  const g = (t.match(goodRe) || []).length;
-  if (g >= 2) return mk("good", 15);
-  if (risky.test(t)) return mk("risky", -8);
-  if (g === 1) return mk("good", 10);
-  // nearest example option by shared words
-  const ws = new Set(t.split(" ").filter(w => w.length > 2));
+  const raw = String(text || ""), t = canon(raw), pick = a => a[Math.floor(Math.random() * a.length)];
+  const fix = simpleFix(raw);
+  const out = (tag, delta, reason, replyKey) => {
+    const r = REASONS[reason] || REASONS.neutral;
+    const rep = REPLIES[replyKey || reason] || CANNED[tag];
+    return { tag, delta, why: r[0], ru: r[1], fix, reply: pick(rep) };
+  };
+  if (/[а-яё]/i.test(raw)) return { ...out("unclear", 0, "neutral"), why: "Please write in English. You can do it!", ru: "Напиши по-английски — у тебя получится!", reply: CANNED.unclear[0], fix: "" };
+  const words = t.trim().split(" ").filter(w => /[a-z]/.test(w));
+  const isWord = w => EN_WORDS.has(w) || w.length <= 2 || EN_WORDS.has(w.replace(/(s|es|ed|d|ing|ly)$/, "")) || CUES.some(c => c[2].test(" " + w + " "));
+  const known = words.filter(isWord).length;
+  if (!words.length || known / words.length < 0.35) return { ...out("unclear", 0, "neutral"), why: GENERIC_WHY.unclear, ru: GENERIC_RU.unclear, reply: CANNED.unclear[0], fix: "" };
+
+  // Collect cues. A cue fires once; a stronger cue hides a weaker one with the same sign on the same words.
+  let pos = 0, neg = 0, topPos = null, topNeg = null;
+  const hit = (reason, w, quiet) => {
+    if (w > 0) { pos += w; if (!topPos || (!quiet && w > topPos[1])) topPos = [reason, w]; }
+    else { neg += w; if (!topNeg || (!quiet && w < topNeg[1])) topNeg = [reason, w]; }
+  };
+  let s = t;
+  for (const [reason, w, rx] of CUES) {
+    // A negative phrase is removed after it counts, so "not my fault" doesn't also count as "my fault".
+    if (rx.test(s)) { hit(reason, w); if (w < 0) s = s.replace(rx, " "); if (reason === "notsorry") s = s.replace(/\bsorry\b/g, " "); }
+  }
+  if (SCENE_CUES[sc.id] && SCENE_CUES[sc.id].test(t) && pos > 0) hit("scene", 3);
+  // Tone: shouting and emojis.
+  const caps = (raw.match(/\b[A-Z]{3,}\b/g) || []).filter(w => w !== "OK").length;
+  if (caps >= 2 || /!{3,}/.test(raw)) hit("shout", -5);
+  if (/[😡😠🤬🙄😤🖕💢]/u.test(raw)) hit("shout", -6);
+  if (/[❤️💕💖🤗😊🙂🥺🫶]/u.test(raw)) hit("warm", 2);
+  // Similarity to the scene's example answers.
+  const content = s => canon(s).trim().split(" ").filter(w => w.length > 2 && !STOP.has(w));
+  const ws = new Set(content(raw));
   let best = null, bs = 0;
-  sc.options.forEach(o => { const ow = norm(o.text).split(" ").filter(w => w.length > 2); const sh = ow.filter(w => ws.has(w)).length / Math.max(ow.length, 1); if (sh > bs) { bs = sh; best = o; } });
-  if (best && bs >= .4) return { tag: best.tag, delta: best.delta, why: best.why, ru: best.ru, fix: "", reply: pick(CANNED[best.tag]) };
-  return mk("risky", -5, "Not clear how you feel. Try to be kind and clear.");
+  sc.options.forEach(o => { const ow = content(o.text); const sh = ow.filter(w => ws.has(w)).length / Math.max(ow.length, 1); if (sh > bs) { bs = sh; best = o; } });
+  // Almost the same as an example answer: use the example's own score.
+  if (best && bs >= .75 && ws.size <= content(best.text).length + 3) {
+    const r = best.delta > 0 ? (topPos ? topPos[0] : "example") : (topNeg ? topNeg[0] : "unsure");
+    return { ...out(best.tag, best.delta, r), why: best.why || REASONS[r][0], ru: best.ru || REASONS[r][1] };
+  }
+  if (best && bs >= .5 && bs * content(best.text).length >= 2) hit(best.delta > 0 ? "example" : (topNeg ? topNeg[0] : "unsure"), Math.round(best.delta * 0.5), true);
+
+  if (words.length < 2 && !pos && !neg) return out("risky", -3, "short");
+  if (/^ (no|nope|nah|bye|whatever|so|and|fine) $/.test(t)) return out("bad", -13, "dismiss");
+  const strongNeg = neg <= -9, strongPos = pos >= 5;
+  if (strongNeg && strongPos) {
+    if (neg <= -14 && pos < 10) return out("bad", Math.max(-25, Math.min(-13, neg + pos)), topNeg[0]);
+    return out("risky", Math.max(-12, Math.min(-3, Math.round((neg + pos) / 2) - 3)), "mixed");
+  }
+  if (strongNeg) return out("bad", Math.max(-25, Math.min(-13, neg)), topNeg[0]);
+  if (pos > 0 && pos + neg >= 4) return out("good", Math.max(5, Math.min(15, 3 + pos + neg)), topPos[0]);
+  if (neg < 0) return out("risky", Math.max(-12, Math.min(-3, neg + Math.floor(pos / 2))), pos > 0 ? "mixed" : topNeg[0]);
+  if (pos > 0) return out("good", 5, topPos[0]);
+  return { ...out("risky", -3, "neutral"), reply: pick(["Hmm… what do you mean? 😕", "OK… and?"]) };
 }
 async function judge(sc, text) {
   if (!aiOff && await aiAvailable()) {
@@ -400,7 +556,7 @@ async function judge(sc, text) {
       const history = S.history.slice(-6).map(h => { const i = hInfo(h); return { scene: h.scene, step: h.step, text: i.text, reply: i.reply || "" }; });
       const r = await fetch("/api/judge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sceneId: sc.id, text, history }) });
       if (r.ok) { const v = normalizeJudge(await r.json()); if (v) return { ...v, ai: true }; }
-      else if (r.status === 503) { aiOff = true; modeLabel(); }
+      else if (r.status === 503 || r.status === 502) { aiOff = true; modeLabel(); }
       console.warn("AI judge failed, using simple mode", r.status);
     } catch (e) { console.warn("AI judge unreachable, using simple mode", e); }
   }
