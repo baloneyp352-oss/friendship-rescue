@@ -113,7 +113,7 @@ export default async function handler(req, res) {
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
     if (e instanceof Anthropic.AuthenticationError) { console.error("Bad ANTHROPIC_API_KEY"); return res.status(503).json({ error: "bad_api_key" }); }
-    if (e instanceof Anthropic.APIError) { console.error("Anthropic API error", e.status, e.message); return res.status(502).json({ error: "upstream_error" }); }
+    if (e instanceof Anthropic.APIError) { console.error("Anthropic API error", e.status, e.message); return res.status(502).json({ error: "upstream_error", status: e.status ?? null, detail: clip(e.message, 300) }); }
     console.error("judge error", e);
     return res.status(500).json({ error: "server_error" });
   }
