@@ -1,0 +1,60 @@
+{
+  "title": "Friendship Rescue",
+  "startMeter": 60,
+  "vocab": {
+    "close friend":     {"re":"close friends?","def":"a very good friend you know well","ru":"близкий друг"},
+    "trust":            {"re":"trust(?:s|ed|ing)?","def":"believe that someone is honest and good","ru":"доверять"},
+    "share":            {"re":"shar(?:e|es|ed|ing)","def":"tell or give part of something to another person","ru":"делиться"},
+    "support":          {"re":"support(?:s|ed|ing)?","def":"help someone when they have a problem","ru":"поддерживать"},
+    "listen to":        {"re":"listen(?:s|ed|ing)? to","def":"hear and pay attention to someone","ru":"слушать (кого-то)"},
+    "argue with":       {"re":"argu(?:e|es|ed|ing) with","def":"talk angrily because you don't agree","ru":"спорить, ссориться с"},
+    "apologize for":    {"re":"apologi[sz](?:e|es|ed|ing) for|sorry for","def":"say sorry for something you did","ru":"извиниться за"},
+    "misunderstanding": {"re":"misunderstandings?","def":"when people understand something in the wrong way","ru":"недоразумение"},
+    "jealous of":       {"re":"jealous of","def":"unhappy because someone has something you want","ru":"завидовать, ревновать"},
+    "lonely":           {"re":"lonely","def":"sad because you are alone","ru":"одинокий"},
+    "get along with":   {"re":"(?:get|gets|getting|got) along(?: with)?","def":"have a friendly relationship","ru":"ладить с"},
+    "keep a secret":    {"re":"(?:keep|keeps|keeping|kept) (?:a|your|my|the|this|our|his|her) secrets?","def":"not tell anyone something private","ru":"хранить секрет"}
+  },
+  "bonusVocab": {
+    "spend time with":  {"re":"(?:spend|spent|spending) (?:more )?time (?:together|with)","def":"be together with someone","ru":"проводить время с"},
+    "count on":         {"re":"count on","def":"be sure that someone will help you","ru":"рассчитывать на"}
+  },
+  "scenes": [
+    {"id":"s1","anna":"Hi. I saw your photos from the concert. 😒","options":[
+      {"id":"a","text":"I'm sorry for not calling you. Can we talk?","delta":15,"tag":"good","why":"You apologize and ask to talk. Great start!","ru":"Извиняешься и предлагаешь поговорить."},
+      {"id":"b","text":"Why are you angry? It's not my problem.","delta":-15,"tag":"bad","why":"This sounds cold. Anna feels you don't care.","ru":"«Это не моя проблема» звучит холодно."},
+      {"id":"c","text":"Are you jealous of me?","delta":-20,"tag":"bad","why":"You accuse Anna. She feels attacked.","ru":"Обвиняешь Анну в зависти — она обидится."}]},
+    {"id":"s2","anna":"I called you three times. You didn't answer. I felt lonely.","options":[
+      {"id":"a","text":"I'm listening to you. Please tell me what happened.","delta":15,"tag":"good","why":"You listen first. That's what friends do.","ru":"Показываешь, что слушаешь."},
+      {"id":"b","text":"I was busy! You always argue with me.","delta":-15,"tag":"bad","why":"You blame Anna and start a fight.","ru":"Обвиняешь Анну — начинается ссора."},
+      {"id":"c","text":"I'm sorry you felt lonely. I'll call you every day.","delta":10,"tag":"good","why":"Kind words and a promise with I'll.","ru":"Сочувствие + обещание (I'll …)."}]},
+    {"id":"s3","anna":"I thought you didn't want to invite me. We always share everything.","options":[
+      {"id":"a","text":"There was a misunderstanding. My message didn't arrive.","delta":15,"tag":"good","why":"You explain the problem calmly.","ru":"Спокойно объясняешь: это недоразумение."},
+      {"id":"b","text":"You never trust me!","delta":-15,"tag":"bad","why":"Shouting \"never\" makes it worse.","ru":"Крик «ты никогда мне не доверяешь!» — только хуже."},
+      {"id":"c","text":"Look, here is my message: 'Come with us!'","delta":10,"tag":"good","why":"You show proof. Smart move!","ru":"Показываешь доказательство — своё сообщение."}]},
+    {"id":"s4","anna":"Okay… but I'm still upset. What should we do?","options":[
+      {"id":"a","text":"You should block my number.","delta":-25,"tag":"bad","why":"Silly! A joke at the wrong time is not a plan.","ru":"«Заблокируй мой номер» — глупая шутка не к месту."},
+      {"id":"b","text":"We should talk face to face. Let's meet tomorrow.","delta":15,"tag":"good","why":"\"We should…\" A real plan to fix things.","ru":"Предлагаешь встретиться и поговорить лично."},
+      {"id":"c","text":"I'll buy you a concert ticket next time. I promise.","delta":10,"tag":"good","why":"A sweet promise with I'll.","ru":"Обещаешь билет на концерт в следующий раз."}]},
+    {"id":"s5","anna":"Can you keep a secret? Someone told me you talked about me.","options":[
+      {"id":"a","text":"I never talk about you. Close friends support each other.","delta":15,"tag":"good","why":"Honest and supportive. Perfect.","ru":"Честно и с поддержкой: друзья поддерживают друг друга."},
+      {"id":"b","text":"Maybe I did. It was a joke.","delta":-20,"tag":"bad","why":"A \"joke\" about a friend hurts.","ru":"«Может, и говорила. Это шутка» — обидно."},
+      {"id":"c","text":"Who told you? I'll find them!","delta":-10,"tag":"risky","why":"You sound angry, not calm.","ru":"Звучит агрессивно — рискованно."}]}
+  ],
+  "bonus": [
+    {"id":"b1","anna":"Maya says we don't spend time together anymore. Is she right? 🤔","options":[
+      {"id":"a","text":"She's right. I'll spend more time with you. We get along so well!","delta":15,"tag":"good","why":"You agree and make a promise.","ru":"Соглашаешься и обещаешь больше времени вместе."},
+      {"id":"b","text":"Maya should stop talking about us.","delta":-10,"tag":"risky","why":"You blame someone else.","ru":"Перекладываешь вину на Майю."},
+      {"id":"c","text":"Whatever. I have new friends now.","delta":-20,"tag":"bad","why":"Anna feels replaced. Ouch.","ru":"«Мне всё равно, у меня новые друзья» — очень обидно."}]},
+    {"id":"b2","anna":"I have a problem at home. Can I count on you?","options":[
+      {"id":"a","text":"Of course. You can share anything with me. I'll keep your secret.","delta":15,"tag":"good","why":"You are a friend she can trust.","ru":"Можно делиться всем — ты сохранишь секрет."},
+      {"id":"b","text":"Sorry, I don't want to hear about problems.","delta":-15,"tag":"bad","why":"Anna needs support, not a \"no\".","ru":"Отказываешься выслушать — Анна расстроится."},
+      {"id":"c","text":"Sure! Can I tell my sister too?","delta":-10,"tag":"risky","why":"A secret is not for everyone.","ru":"Рассказать сестре? Секрет уже не секрет."}]}
+  ],
+  "endings": {
+    "best":      {"min":75,"title":"BEST FRIENDS FOREVER 💛","anna":"We get along so well. I trust you! 💛","line":"You saved the friendship!"},
+    "still":     {"min":45,"title":"STILL FRIENDS 🙂","anna":"OK. Let's try again.","line":"Not perfect, but you are still friends."},
+    "pause":     {"min":15,"title":"FRIENDSHIP ON PAUSE 😢","anna":"I need time.","line":"Anna needs a break. Try again?"},
+    "hysterics": {"min":0,"title":"HYSTERICS 🤯","anna":"WHAT?! I CAN'T BELIEVE THIS! YOU ARE NOT MY FRIEND ANYMORE!!!","line":"Total drama. Anna blocked Kate!"}
+  }
+}

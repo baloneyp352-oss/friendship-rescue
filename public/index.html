@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Friendship Rescue - an A2 English chat game by P.LINGUA">
+<title>Friendship Rescue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@500;700;900&display=swap">
+<style>
+/* Layout: one phone-shaped messenger column for the student; a two-pane live console for the teacher.
+   Single committed bright look (works on any host theme because every colour is set explicitly). */
+:root{
+  --ink:#14142B; --yellow:#FFD23F; --pink:#FF6FB5; --blue:#2B6BFF; --mint:#5FE3B5; --orange:#FF5A36;
+  --ground:#EEF0FF; --chat:#F6F4FF; --card:#FFFFFF; --muted:#555574; --line:#DCDAF0;
+  --good:#0E8F62; --risky:#B85C00; --bad:#D1341A;
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --body:"Onest","Segoe UI",system-ui,-apple-system,sans-serif;
+  --r-bubble:20px; --shadow:0 2px 0 rgba(20,20,43,.06),0 6px 18px rgba(20,20,43,.08);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 var(--body);
+  -webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.15}
+
+/* backdrop shapes (desktop only) */
+.bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.bg i{position:absolute;border-radius:50%;opacity:.9}
+.bg .b1{width:340px;height:340px;background:var(--yellow);left:-120px;top:-80px}
+.bg .b2{width:220px;height:220px;background:var(--mint);right:-60px;bottom:8%}
+.bg .b3{width:120px;height:120px;background:var(--pink);right:18%;top:10%;border-radius:30px;transform:rotate(18deg)}
+.bg .b4{width:70px;height:70px;border:10px solid var(--blue);left:12%;bottom:12%}
+
+/* logo */
+.logo{display:inline-flex;align-items:center;gap:0;position:relative;background:var(--ink);color:#fff;
+  font:700 13px/1 var(--display);letter-spacing:.08em;padding:9px 14px 9px 16px;border-radius:999px;white-space:nowrap}
+.logo::before{content:"";position:absolute;left:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--pink)}
+
+/* ---------- screens ---------- */
+.screen{position:relative;z-index:1;height:100%}
+.center{display:grid;place-items:center;height:100%;overflow:auto;
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.panel{background:var(--card);border-radius:28px;box-shadow:0 3px 0 var(--ink),0 20px 50px rgba(20,20,43,.14);
+  border:2px solid var(--ink);width:100%;max-width:440px;padding:28px 24px;display:grid;gap:18px}
+.panel h1{font-size:clamp(26px,7vw,34px);font-weight:900}
+.panel h1 em{font-style:normal;background:var(--yellow);padding:0 .15em;border-radius:6px}
+.lede{margin:0;color:var(--muted)}
+.field{display:grid;gap:6px}
+.field label{font-weight:700;font-size:14px}
+.field input{border:2px solid var(--ink);border-radius:14px;padding:12px 14px;font-size:18px;background:#fff;min-height:52px}
+.field input.code{font-family:var(--display);letter-spacing:.35em;text-transform:uppercase;font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:2px solid var(--ink);border-radius:16px;padding:13px 18px;font-weight:700;background:#fff;min-height:52px;
+  box-shadow:0 3px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:var(--pink)}
+.btn.yellow{background:var(--yellow)}
+.btn.mint{background:var(--mint)}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.err{color:var(--bad);font-weight:700;font-size:14px;margin:0}
+.roles{display:grid;gap:12px}
+.role{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;text-align:left;padding:16px}
+.role b{font:700 17px var(--display)}
+.role span.emo{grid-row:span 2;font-size:34px}
+.role small{color:var(--ink);opacity:.75}
+.toggle{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500}
+.toggle input{width:22px;height:22px;accent-color:var(--blue)}
+.preview{display:grid;gap:6px;background:var(--chat);border-radius:18px;padding:14px}
+.preview .bub{max-width:80%}
+
+/* ---------- student app ---------- */
+.app{position:relative;z-index:1;height:100%;max-width:520px;margin:0 auto;display:grid;
+  grid-template-rows:auto auto auto 1fr auto;background:var(--chat);
+  box-shadow:0 0 0 2px var(--ink),0 30px 60px rgba(20,20,43,.18)}
+@media (min-width:560px){.app{height:calc(100% - 32px);margin-top:16px;border-radius:32px;overflow:hidden}}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--yellow);
+  padding-block:10px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));border-bottom:2px solid var(--ink)}
+.tools{display:flex;gap:6px;align-items:center}
+.chip-btn{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px;min-height:36px}
+.chip-btn[aria-pressed="true"]{background:var(--ink);color:#fff}
+.chathead{display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--line);
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.avatar{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#FFB3D9,var(--pink));
+  display:grid;place-items:center;font-size:24px;border:2px solid var(--ink);flex:none;transition:transform .3s}
+.who{display:grid;line-height:1.2;min-width:0}
+.who b{font-family:var(--display);font-size:16px}
+.who small{color:var(--good);font-weight:700;font-size:13px}
+.who small.typing{color:var(--blue)}
+.scene-tag{margin-left:auto;font:700 12px var(--display);background:var(--ground);border-radius:999px;padding:6px 10px;white-space:nowrap}
+
+.meterwrap{position:relative;background:#fff;border-bottom:2px solid var(--ink);
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px}
+.heart{font-size:24px;line-height:1;display:inline-block}
+.heart.beat{animation:beat .6s ease}
+.meter{flex:1;height:18px;border-radius:999px;background:var(--ground);border:2px solid var(--ink);overflow:hidden;position:relative}
+.meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--pink),#FF9ACB);border-right:2px solid var(--ink);
+  transition:width .7s cubic-bezier(.3,1.4,.5,1),background .4s}
+.meter i.low{background:linear-gradient(90deg,var(--orange),#FF8A6B)}
+.meter i.high{background:linear-gradient(90deg,var(--pink),var(--yellow))}
+.meter-num{font:700 16px var(--display);min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.delta{position:absolute;right:60px;top:-4px;font:900 18px var(--display);padding:2px 10px;border-radius:999px;border:2px solid var(--ink);
+  opacity:0;pointer-events:none}
+.delta.up{background:var(--mint)}
+.delta.down{background:var(--orange);color:#fff}
+.delta.show{animation:pop 1.6s ease forwards}
+
+.chat{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;
+  padding-block:16px 20px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));
+  background-image:radial-gradient(rgba(43,107,255,.10) 1.2px,transparent 1.3px);background-size:18px 18px}
+.day{align-self:center;font-size:12px;font-weight:700;background:#fff;border-radius:999px;padding:4px 12px;color:var(--muted);box-shadow:var(--shadow)}
+.bub{max-width:82%;padding:10px 14px;border-radius:var(--r-bubble);box-shadow:var(--shadow);position:relative;word-wrap:break-word;animation:inbub .28s ease both}
+.bub.them{align-self:flex-start;background:#fff;border-bottom-left-radius:6px}
+.bub.me{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px}
+.bub.me .vw{color:#fff;text-decoration-color:var(--yellow)}
+.bub.caps{font-weight:700;background:#FFE9E4;border:2px solid var(--orange)}
+.bub.emoji{font-size:26px;letter-spacing:2px;line-height:1.3;background:#fff}
+.bub .t{display:block;font-size:11px;opacity:.6;text-align:right;margin-top:2px}
+.typingb{align-self:flex-start;background:#fff;border-radius:var(--r-bubble);border-bottom-left-radius:6px;padding:14px 16px;box-shadow:var(--shadow);display:flex;gap:5px}
+.typingb i{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:dots 1.1s infinite}
+.typingb i:nth-child(2){animation-delay:.15s}.typingb i:nth-child(3){animation-delay:.3s}
+.why{align-self:flex-end;max-width:88%;font-size:14px;font-weight:500;border-radius:14px;padding:7px 12px;border:2px solid;background:#fff;display:flex;gap:8px;align-items:baseline;animation:inbub .3s ease both}
+.why b{font-family:var(--display);font-size:11px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.why.good{border-color:var(--good)} .why.good b{color:var(--good)}
+.why.risky{border-color:var(--risky)} .why.risky b{color:var(--risky)}
+.why.bad{border-color:var(--bad)} .why.bad b{color:var(--bad)}
+.sys{align-self:center;font-size:13px;font-weight:700;background:var(--ink);color:#fff;border-radius:999px;padding:6px 14px;animation:inbub .3s ease both}
+.vw{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:var(--pink);
+  text-decoration-thickness:3px;text-underline-offset:3px;cursor:help}
+button.vw:hover{background:rgba(255,111,181,.15);border-radius:4px}
+
+.dock{background:#fff;border-top:2px solid var(--ink);display:grid;gap:8px;
+  padding-block:12px max(12px,env(safe-area-inset-bottom,0px));padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.dock-label{font:700 12px var(--display);letter-spacing:.06em;color:var(--muted);text-transform:uppercase;display:flex;justify-content:space-between}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;text-align:left;width:100%;
+  border:2px solid var(--ink);background:#EAF0FF;border-radius:20px;border-bottom-right-radius:6px;padding:11px 14px;min-height:54px;
+  box-shadow:0 3px 0 var(--ink);transition:transform .12s,box-shadow .12s,background .15s;animation:inbub .3s ease both}
+.opt:hover{background:#DCE6FF}
+.opt:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.opt .k{grid-row:span 2;font:700 13px var(--display);width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;margin-top:1px}
+.opt .ru{font-size:13px;color:var(--muted);font-weight:500}
+.opt[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.composer{display:flex;gap:8px;align-items:flex-end;margin:0}
+.composer textarea{flex:1;min-width:0;border:2px solid var(--ink);border-radius:22px;padding:12px 16px;min-height:50px;max-height:140px;
+  resize:none;font-size:16px;line-height:1.35;background:#fff;width:auto}
+.composer textarea:disabled{background:var(--ground)}
+.roundb{width:50px;height:50px;border-radius:50%;border:2px solid var(--ink);font-size:20px;flex:none;box-shadow:0 3px 0 var(--ink);
+  display:grid;place-items:center;transition:transform .12s,box-shadow .12s}
+.roundb:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.roundb.send{background:var(--blue);color:#fff}
+.roundb.idb{background:var(--yellow)}
+.roundb.idb[aria-expanded="true"]{background:var(--ink);color:#fff}
+.roundb[disabled]{opacity:.45;cursor:not-allowed}
+.ideas{display:grid;gap:6px}
+.ideas p{margin:0;font-size:12px;font-weight:700;color:var(--muted)}
+.idea{text-align:left;border:1.5px dashed var(--ink);background:#F4F7FF;border-radius:16px;padding:8px 12px;font-size:15px;display:grid;gap:2px;width:100%}
+.idea:hover{background:#E6EDFF}
+.idea .ru{font-size:13px;color:var(--muted)}
+.dock-foot{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-weight:500}
+.why span{display:block}
+.why .ruw{color:var(--muted);font-size:13px}
+.why .fix{color:var(--ink);margin-top:3px}
+.why .fix i{font-style:normal;background:#FFF4C2;border-radius:4px;padding:0 3px}
+.why.unclear{border-color:var(--muted)} .why.unclear b{color:var(--muted)}
+.tag.unclear{background:var(--ground);color:var(--muted)}
+.bub.draft{opacity:.65;border:2px dashed var(--blue);background:#fff;color:var(--ink)}
+.fixlist{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:14px}
+.fixlist li{border-left:4px solid var(--yellow);padding:2px 0 2px 10px}
+.fixlist s{color:var(--bad)}
+.paused-note{background:var(--yellow);border:2px solid var(--ink);border-radius:14px;padding:8px 12px;font-weight:700;text-align:center}
+.waitline{color:var(--muted);text-align:center;font-size:14px;padding:6px}
+
+/* toast + popover */
+#toasts{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;display:grid;gap:8px;justify-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{pointer-events:auto;
+  background:var(--ink);color:#fff;border-radius:18px;padding:12px 18px;max-width:min(92vw,440px);font-weight:500;
+  box-shadow:0 10px 30px rgba(20,20,43,.3);display:flex;gap:10px;align-items:flex-start;animation:drop .4s cubic-bezier(.3,1.4,.5,1)}
+.toast b{color:var(--yellow);font-family:var(--display);font-size:12px;display:block;letter-spacing:.06em}
+.pop{position:fixed;z-index:70;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:12px 14px;max-width:280px;
+  box-shadow:0 3px 0 var(--ink),0 12px 30px rgba(20,20,43,.2);font-size:14px}
+.pop b{font-family:var(--display);font-size:14px;display:block;margin-bottom:2px}
+.pop .ru{color:var(--muted);font-size:13px;margin-top:4px}
+
+/* fx */
+.fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.fx span{position:absolute;font-size:22px;animation:floatup 1.3s ease-out forwards}
+.fx span.fall{animation:fallaway 1.4s ease-in forwards;font-size:34px}
+.shake{animation:shake .5s}
+canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:55}
+
+/* end sheet + blocked */
+.sheet-back{position:fixed;inset:0;z-index:40;background:rgba(20,20,43,.45);display:grid;align-items:end;justify-items:center;overflow:auto;
+  padding-top:max(16px,env(safe-area-inset-top,0px))}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:28px 28px 0 0;border:2px solid var(--ink);border-bottom:0;
+  padding-block:22px max(22px,env(safe-area-inset-bottom,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
+  display:grid;gap:16px;animation:rise .45s cubic-bezier(.3,1.3,.5,1)}
+@media (min-width:560px){.sheet-back{align-items:center}.sheet{border-radius:28px;border-bottom:2px solid var(--ink)}}
+.end-title{font-size:clamp(22px,6vw,30px);font-weight:900;padding:14px;border-radius:18px;text-align:center;border:2px solid var(--ink)}
+.end-best{background:var(--yellow)} .end-still{background:var(--mint)} .end-pause{background:#CFE0FF} .end-hysterics{background:var(--orange);color:#fff}
+.score{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.score strong{font:900 40px var(--display);font-variant-numeric:tabular-nums}
+.words{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.words li{border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-size:14px;display:flex;gap:6px;align-items:center}
+.words li.on{border-color:var(--good);background:#E3FAF1;font-weight:700}
+.words li .mk{width:18px;text-align:center}
+@media (max-width:360px){.words{grid-template-columns:1fr}}
+.blocked{position:fixed;inset:0;z-index:45;background:var(--ink);color:#fff;display:grid;place-items:center;text-align:center;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));animation:fadein .3s}
+.blocked .inner{display:grid;gap:14px;justify-items:center;max-width:360px}
+.crack{position:relative;width:120px;height:110px}
+.crack span{position:absolute;top:0;font-size:110px;line-height:1;width:120px;text-align:center;overflow:hidden}
+.crack .l{clip-path:polygon(0 0,52% 0,42% 30%,56% 50%,44% 72%,50% 100%,0 100%);animation:splitL 1s .5s ease forwards}
+.crack .r{clip-path:polygon(52% 0,100% 0,100% 100%,50% 100%,44% 72%,56% 50%,42% 30%);animation:splitR 1s .5s ease forwards}
+.blocked h2{font-size:26px;color:var(--orange)}
+.blocked p{margin:0;opacity:.85}
+.stamp{font:900 14px var(--display);border:3px solid var(--orange);color:var(--orange);padding:6px 12px;border-radius:10px;transform:rotate(-6deg);letter-spacing:.1em}
+
+/* ---------- teacher ---------- */
+.tapp{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:auto 1fr}
+.tbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--yellow);border-bottom:2px solid var(--ink);
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.tbar h1{font-size:16px}
+.roomcode{font:700 15px var(--display);letter-spacing:.25em;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:5px 10px}
+.status{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-left:auto}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--good);box-shadow:0 0 0 4px rgba(14,143,98,.2)}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:16px;overflow:hidden;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.tcol{overflow-y:auto;display:grid;gap:14px;align-content:start;min-width:0}
+.card{background:#fff;border:2px solid var(--ink);border-radius:22px;padding:16px;display:grid;gap:12px;min-width:0}
+.card h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.mirror{display:grid;grid-template-rows:auto auto 1fr;padding:0;overflow:hidden;min-height:0}
+.mirror .chat{min-height:300px}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap;background:#fff;color:var(--ink);vertical-align:1px}
+.tag.good{background:#D8F7EA;color:var(--good)} .tag.risky{background:#FFEBD2;color:var(--risky)} .tag.bad{background:#FFE0DA;color:var(--bad)}
+.ghost-opts{align-self:stretch;display:grid;gap:6px;border:2px dashed var(--line);border-radius:16px;padding:10px;background:rgba(255,255,255,.7)}
+.ghost-opts div{font-size:14px;color:var(--muted)}
+.thinking{align-self:flex-end;font-weight:700;font-size:13px;color:var(--blue);background:#fff;border-radius:999px;padding:4px 12px;border:2px solid var(--blue)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--ground);border-radius:14px;padding:10px;display:grid;gap:2px}
+.stat small{font-size:12px;color:var(--muted);font-weight:700}
+.stat b{font:700 20px var(--display);font-variant-numeric:tabular-nums}
+.tl{display:grid;gap:6px;font-size:14px}
+.tl-row{display:grid;grid-template-columns:52px 1fr 64px 22px;gap:8px;align-items:center}
+.tl-row .bar{height:12px;border-radius:999px;background:var(--ground);overflow:hidden}
+.tl-row .bar i{display:block;height:100%;border-radius:999px;background:var(--blue)}
+.tl-row.slow .bar i{background:var(--orange)}
+.tl-row span:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.wchip{border:2px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:500;color:var(--muted)}
+.wchip.on{border-color:var(--ink);background:var(--mint);color:var(--ink);font-weight:700}
+.ctrls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctrls .btn{min-height:48px;padding:10px}
+.hintrow{display:flex;gap:8px}
+.hintrow input{flex:1;min-width:0;border:2px solid var(--ink);border-radius:14px;padding:10px 12px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{border:1.5px solid var(--ink);background:var(--ground);border-radius:999px;padding:5px 10px;font-size:13px}
+textarea{border:2px solid var(--ink);border-radius:14px;padding:10px 12px;min-height:110px;resize:vertical;width:100%}
+.muted{color:var(--muted);font-size:14px;margin:0}
+.report{display:grid;gap:10px}
+.empty{display:grid;gap:8px;justify-items:center;text-align:center;padding:40px 16px;color:var(--muted)}
+.empty b{font:700 18px var(--display);color:var(--ink)}
+@media (max-width:860px){
+  body{overflow:auto}
+  .tapp{height:auto;min-height:100%}
+  .tgrid{grid-template-columns:minmax(0,1fr);overflow:visible}
+  .tcol{overflow:visible}
+  .mirror .chat{max-height:60vh}
+}
+
+/* keyframes */
+@keyframes inbub{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes dots{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+@keyframes beat{0%,100%{transform:scale(1)}40%{transform:scale(1.45)}}
+@keyframes pop{0%{opacity:0;transform:translateY(8px) scale(.6)}15%{opacity:1;transform:translateY(-6px) scale(1.1)}75%{opacity:1;transform:translateY(-10px)}100%{opacity:0;transform:translateY(-22px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}15%{transform:translateX(-10px) rotate(-1deg)}30%{transform:translateX(9px) rotate(1deg)}45%{transform:translateX(-7px)}60%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+@keyframes floatup{0%{opacity:0;transform:translateY(0) scale(.5)}20%{opacity:1}100%{opacity:0;transform:translateY(-120px) scale(1.2) rotate(15deg)}}
+@keyframes fallaway{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(160px) rotate(-30deg)}}
+@keyframes drop{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:none}}
+@keyframes rise{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes splitL{to{transform:translate(-14px,10px) rotate(-14deg)}}
+@keyframes splitR{to{transform:translate(14px,10px) rotate(14deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+<div id="root" class="screen"></div>
+<div class="fx" id="fx" aria-hidden="true"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+(() => {
+"use strict";
+/* The story lives in lib/story.json on the server and is loaded from /api/story. */
+let STORY, ALL_SCENES, VOCAB, VOCAB_RE;
+function initStory(s) {
+  STORY = s;
+  ALL_SCENES = Object.fromEntries([...STORY.scenes, ...(STORY.bonus || [])].map(x => [x.id, x]));
+  VOCAB = Object.entries(STORY.vocab).map(([k, v]) => ({ key: k, ...v, bonus: false }))
+    .concat(Object.entries(STORY.bonusVocab || {}).map(([k, v]) => ({ key: k, ...v, bonus: true })));
+  VOCAB.forEach(v => { v.rx = new RegExp("^(?:" + v.re + ")$", "i"); v.test = new RegExp("\\b(?:" + v.re + ")\\b", "i"); });
+  VOCAB_RE = new RegExp("\\b(" + VOCAB.map(v => "(?:" + v.re + ")").join("|") + ")\\b", "gi");
+}
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem("plingua." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("plingua." + k, JSON.stringify(v)); } catch {} }
+};
+const rid = () => Math.random().toString(36).slice(2, 10);
+const clamp = n => Math.max(0, Math.min(100, n));
+const fmtS = ms => (ms / 1000).toFixed(1) + "s";
+const timeNow = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function vocabFor(m) { return VOCAB.find(v => v.rx.test(m)); }
+function markVocab(text, asButtons) {
+  return esc(text).replace(VOCAB_RE, m => {
+    const v = vocabFor(m); if (!v) return m;
+    return asButtons ? `<button type="button" class="vw" data-w="${esc(v.key)}">${m}</button>` : `<span class="vw">${m}</span>`;
+  });
+}
+function usedWords(history) {
+  const set = new Set();
+  (history || []).forEach(h => { const t = hInfo(h).text; if (t) VOCAB.forEach(v => { if (v.test.test(t)) set.add(v.key); }); });
+  return set;
+}
+function findOpt(sid, oid) { const s = ALL_SCENES[sid]; return s && s.options.find(o => o.id === oid); }
+/* A history entry is either a typed reply {text, tag, delta, why, ru, fix, reply} or an older option pick {opt}. */
+function hInfo(h) {
+  if (h.text != null) return h;
+  const o = findOpt(h.scene, h.opt) || {};
+  return { ...h, text: o.text || "", tag: o.tag || h.tag, delta: o.delta ?? h.delta, why: o.why || "", ru: o.ru || "", fix: "", reply: "" };
+}
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/* ---------------- understanding the student's message ----------------
+   The server (/api/judge) asks Claude to read the meaning.
+   If it is not configured or fails, a simple keyword + similarity judge is used. */
+let AI_P = null, aiOff = false;
+function aiAvailable() {
+  if (!AI_P) AI_P = fetch("/api/judge", { cache: "no-store" }).then(r => r.ok ? r.json() : { ai: false }).then(j => !!j.ai).catch(() => false);
+  return AI_P;
+}
+const RANGES = { good: [5, 15], risky: [-12, -3], bad: [-25, -13], unclear: [0, 0] };
+function normalizeJudge(r) {
+  if (!r || typeof r !== "object" || !RANGES[r.tag]) return null;
+  const [lo, hi] = RANGES[r.tag];
+  let d = Math.round(Number(r.delta)); if (!Number.isFinite(d)) d = r.tag === "good" ? 10 : r.tag === "risky" ? -8 : r.tag === "bad" ? -15 : 0;
+  d = Math.max(lo, Math.min(hi, d));
+  const s = (v, n) => String(v ?? "").trim().slice(0, n);
+  const out = { tag: r.tag, delta: d, why: s(r.why, 160), ru: s(r.ru, 140), fix: s(r.fix, 260), reply: s(r.reply, 180) };
+  if (!out.reply) out.reply = CANNED[out.tag][0];
+  if (!out.why) out.why = GENERIC_WHY[out.tag];
+  return out;
+}
+const CANNED = {
+  good: ["Thank you. That means a lot to me. 🙂", "OK… I feel a little better now.", "Really? Thanks for saying that."],
+  risky: ["Hmm… I'm not sure about that. 😕", "OK… but that doesn't help much."],
+  bad: ["Wow. That really hurts. 😠", "Seriously?! 😤", "I can't believe you said that."],
+  unclear: ["Sorry? I don't understand. Can you say it in English? 🤔"]
+};
+const GENERIC_WHY = { good: "Kind and clear words. Anna feels better.", risky: "Not very kind. Anna is still unsure.", bad: "This sounds rude. Anna feels hurt.", unclear: "Anna didn't understand. Write a sentence in English." };
+const GENERIC_RU = { good: "Добрые и понятные слова.", risky: "Не очень по-дружески — рискованно.", bad: "Звучит грубо, Анна обиделась.", unclear: "Напиши предложение по-английски." };
+function heuristicJudge(sc, text) {
+  const t = norm(text), pick = a => a[Math.floor(Math.random() * a.length)];
+  const mk = (tag, delta, why) => ({ tag, delta, why: why || GENERIC_WHY[tag], ru: GENERIC_RU[tag], fix: "", reply: pick(CANNED[tag]) });
+  if (/[а-яё]/i.test(text)) return mk("unclear", 0, "Please write in English. You can do it!");
+  if (t.split(" ").filter(w => /[a-z]/.test(w)).length < 2) return mk("unclear", 0);
+  const bad = /(not my problem|jealous|block|never trust|it was a joke|whatever|don t care|dont care|shut up|stupid|hate you|always argue|i was busy|new friends|don t want to hear|leave me alone|your fault|you are crazy|go away)/;
+  const risky = /(who told|find them|tell my sister|tell my mom|should stop|maybe|i don t know|not sure|calm down|relax|it s nothing|no big deal)/;
+  const goodRe = /(sorry|apologi|listen|understand|misunderstanding|we should|let s|i ll|i will|promise|trust|support|close friend|miss you|of course|my message|keep your secret|keep a secret|count on me|share|together|love you|best friend|forgive|my fault|explain)/g;
+  if (bad.test(t)) return mk("bad", -15);
+  const g = (t.match(goodRe) || []).length;
+  if (g >= 2) return mk("good", 15);
+  if (risky.test(t)) return mk("risky", -8);
+  if (g === 1) return mk("good", 10);
+  // nearest example option by shared words
+  const ws = new Set(t.split(" ").filter(w => w.length > 2));
+  let best = null, bs = 0;
+  sc.options.forEach(o => { const ow = norm(o.text).split(" ").filter(w => w.length > 2); const sh = ow.filter(w => ws.has(w)).length / Math.max(ow.length, 1); if (sh > bs) { bs = sh; best = o; } });
+  if (best && bs >= .4) return { tag: best.tag, delta: best.delta, why: best.why, ru: best.ru, fix: "", reply: pick(CANNED[best.tag]) };
+  return mk("risky", -5, "Not clear how you feel. Try to be kind and clear.");
+}
+async function judge(sc, text) {
+  if (!aiOff && await aiAvailable()) {
+    try {
+      const history = S.history.slice(-6).map(h => { const i = hInfo(h); return { scene: h.scene, step: h.step, text: i.text, reply: i.reply || "" }; });
+      const r = await fetch("/api/judge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sceneId: sc.id, text, history }) });
+      if (r.ok) { const v = normalizeJudge(await r.json()); if (v) return { ...v, ai: true }; }
+      else if (r.status === 503) { aiOff = true; modeLabel(); }
+      console.warn("AI judge failed, using simple mode", r.status);
+    } catch (e) { console.warn("AI judge unreachable, using simple mode", e); }
+  }
+  return { ...heuristicJudge(sc, text), ai: false };
+}
+let modeText = "";
+async function modeLabel() {
+  const ai = !aiOff && await aiAvailable();
+  modeText = ai ? "🤖 Anna understands your meaning" : "Simple mode: write clear, kind sentences";
+  const el = $("#mode"); if (el) el.textContent = modeText;
+}
+function endingFor(meter, hitZero) {
+  if (hitZero || meter < STORY.endings.pause.min) return "hysterics";
+  if (meter >= STORY.endings.best.min) return "best";
+  if (meter >= STORY.endings.still.min) return "still";
+  return "pause";
+}
+const TAGICON = { good: "✅", risky: "⚠️", bad: "❌", unclear: "❓" };
+const TAGWORD = { good: "Good", risky: "Risky", bad: "Bad", unclear: "Not clear" };
+function mood(m) { return m >= 75 ? "😊" : m >= 45 ? "🙂" : m >= 15 ? "😒" : "😡"; }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------------- sync layer ----------------
+   In the claude.ai viewer: the artifact's shared database (live across devices).
+   Opened as a plain file / elsewhere: localStorage + BroadcastChannel + 1 s polling (same browser). */
+let STORE = null;
+async function getStore() {
+  if (STORE) return STORE;
+  // Use the server (/api/state) when it answers; otherwise fall back to same-browser sync.
+  let ok = false;
+  try { const r = await fetch("/api/state?keys=ctl/TEST", { cache: "no-store" }); ok = r.ok; } catch { ok = false; }
+  STORE = ok ? httpStore() : localStore();
+  return STORE;
+}
+/* Server sync: one request per second fetches every watched key at once (5 s while the tab is hidden). */
+function httpStore() {
+  const watchers = {}, last = {}, setAt = {};
+  let timer = null, fails = 0, busy = false;
+  const stateCbs = new Set();
+  async function poll() {
+    const keys = Object.keys(watchers);
+    if (!keys.length || busy) return schedule();
+    busy = true;
+    try {
+      const r = await fetch("/api/state?keys=" + encodeURIComponent(keys.join(",")), { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const data = await r.json();
+      fails = 0; stateCbs.forEach(f => f("live"));
+      keys.forEach(k => {
+        if (Date.now() - (setAt[k] || 0) < 2500) return; // our own write may not be visible yet
+        const s = JSON.stringify(data[k] ?? null);
+        if (s !== last[k]) { last[k] = s; watchers[k].forEach(cb => cb(data[k] ?? null)); }
+      });
+    } catch (e) {
+      if (++fails === 3) stateCbs.forEach(f => f("slow"));
+    }
+    busy = false;
+    schedule();
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(poll, document.hidden ? 5000 : 1000); }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearTimeout(timer); poll(); } });
+  return {
+    mode: "live",
+    async get(p) {
+      try { const r = await fetch("/api/state?keys=" + encodeURIComponent(p), { cache: "no-store" }); return r.ok ? ((await r.json())[p] ?? null) : null; } catch { return null; }
+    },
+    set: writeQueue(async (p, o) => {
+      setAt[p] = Date.now(); last[p] = JSON.stringify(o);
+      const r = await fetch("/api/state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: p, value: o }) });
+      setAt[p] = Date.now();
+      if (!r.ok) throw new Error("save failed: HTTP " + r.status);
+    }),
+    watch(p, cb, onState) {
+      (watchers[p] || (watchers[p] = [])).push(cb);
+      if (onState) stateCbs.add(onState);
+      clearTimeout(timer); poll();
+      return () => { watchers[p] = watchers[p].filter(f => f !== cb); if (!watchers[p].length) delete watchers[p]; };
+    }
+  };
+}
+function writeQueue(doWrite) {
+  const st = {};
+  return (path, obj) => {
+    const q = st[path] || (st[path] = { busy: false, next: null });
+    q.next = obj;
+    if (q.busy) return;
+    const pump = async () => {
+      q.busy = true;
+      while (q.next) { const o = q.next; q.next = null; try { await doWrite(path, o); } catch (e) { console.warn("save failed", e); STORE.onError && STORE.onError(e); } }
+      q.busy = false;
+    };
+    pump();
+  };
+}
+function dbStore(db) {
+  const s = {
+    mode: "live",
+    async get(p) { try { const d = await db.doc(p).get(); return d.exists ? JSON.parse(JSON.stringify(d.data())) : null; } catch { return null; } },
+    set: writeQueue((p, o) => db.doc(p).set(o)),
+    watch(p, cb, onState) {
+      let timer = setTimeout(() => onState && onState("slow"), 10000);
+      return db.doc(p).onSnapshot(snap => {
+        if (!snap.metadata.fromCache) { clearTimeout(timer); onState && onState("live"); }
+        cb(snap.exists ? JSON.parse(JSON.stringify(snap.data())) : null);
+      }, e => { clearTimeout(timer); onState && onState("error", e); });
+    }
+  };
+  return s;
+}
+function localStore() {
+  let bc = null; try { bc = new BroadcastChannel("plingua"); } catch {}
+  const key = p => "plingua.db." + p;
+  const read = p => { try { return localStorage.getItem(key(p)); } catch { return null; } };
+  return {
+    mode: "local",
+    async get(p) { const v = read(p); return v ? JSON.parse(v) : null; },
+    set: writeQueue(async (p, o) => { try { localStorage.setItem(key(p), JSON.stringify(o)); } catch {} bc && bc.postMessage(p); }),
+    watch(p, cb, onState) {
+      let last = read(p);
+      cb(last ? JSON.parse(last) : null); onState && onState("live");
+      const check = () => { const v = read(p); if (v !== last) { last = v; cb(v ? JSON.parse(v) : null); } };
+      const t = setInterval(check, 1000);
+      bc && bc.addEventListener("message", e => { if (e.data === p) check(); });
+      addEventListener("storage", e => { if (e.key === key(p)) check(); });
+      return () => clearInterval(t);
+    }
+  };
+}
+
+/* ---------------- sound ---------------- */
+let actx = null, muted = ls.get("muted", false);
+function tone(freqs, dur = .12, type = "sine", gap = .09, vol = .08) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * gap;
+      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .02);
+    });
+  } catch {}
+}
+const SND = {
+  msg: () => tone([880], .08, "sine", 0, .05),
+  send: () => tone([520, 780], .07, "triangle", .05, .05),
+  up: () => tone([660, 880, 1175], .14, "sine", .08),
+  down: () => tone([260, 180], .2, "square", .12, .04),
+  win: () => tone([523, 659, 784, 1047, 1319], .2, "triangle", .1),
+  boom: () => tone([200, 150, 110, 80], .25, "sawtooth", .1, .05)
+};
+
+/* ---------------- shared UI helpers ---------------- */
+function toast(html, ms = 6000) {
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.innerHTML = html;
+  const box = $("#toasts"); box.appendChild(t); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => t.remove(), ms);
+}
+let popEl = null;
+function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+document.addEventListener("click", e => {
+  const b = e.target.closest("button.vw");
+  if (!b) { if (!e.target.closest(".pop")) closePop(); return; }
+  e.stopPropagation(); closePop();
+  const v = VOCAB.find(x => x.key === b.dataset.w); if (!v) return;
+  popEl = document.createElement("div"); popEl.className = "pop"; popEl.setAttribute("role", "tooltip");
+  popEl.innerHTML = `<b>${esc(v.key)}</b>${esc(v.def)}<div class="ru">🇷🇺 ${esc(v.ru)}</div>`;
+  document.body.appendChild(popEl);
+  const r = b.getBoundingClientRect(), pw = popEl.offsetWidth, ph = popEl.offsetHeight;
+  let x = Math.min(Math.max(12, r.left + r.width / 2 - pw / 2), innerWidth - pw - 12);
+  let y = r.top - ph - 10; if (y < 12) y = r.bottom + 10;
+  popEl.style.left = x + "px"; popEl.style.top = y + "px";
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
+
+function burst(x, y, chars, n = 8, cls = "") {
+  if (reduced) return;
+  const fx = $("#fx");
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span"); s.textContent = chars[i % chars.length]; if (cls) s.className = cls;
+    s.style.left = (x + (Math.random() - .5) * 120) + "px"; s.style.top = (y + (Math.random() - .5) * 30) + "px";
+    s.style.animationDelay = (i * 40) + "ms"; fx.appendChild(s); setTimeout(() => s.remove(), 1700);
+  }
+}
+function confetti() {
+  if (reduced) return;
+  const c = document.createElement("canvas"); c.className = "confetti"; document.body.appendChild(c);
+  const ctx = c.getContext("2d"), W = c.width = innerWidth, H = c.height = innerHeight;
+  const cols = ["#FFD23F", "#FF6FB5", "#2B6BFF", "#5FE3B5", "#FF5A36", "#14142B"];
+  const ps = Array.from({ length: 160 }, () => ({ x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, c: cols[Math.floor(Math.random() * cols.length)], s: Math.random() * .2 }));
+  let f = 0;
+  (function loop() {
+    ctx.clearRect(0, 0, W, H);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.s; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+    if (++f < 240) requestAnimationFrame(loop); else c.remove();
+  })();
+}
+
+/* ---------------- routing ---------------- */
+function route() {
+  const q = new URLSearchParams(location.search);
+  const h = (location.hash || "").replace(/^#/, "");
+  let role = q.get("role"), room = (q.get("room") || "").toUpperCase();
+  if (h === "student") role = "student";
+  const m = h.match(/^teacher(?:-([A-Za-z]{4}))?$/); if (m) { role = "teacher"; room = (m[1] || room || "").toUpperCase(); }
+  if (role === "student") return studentJoin();
+  if (role === "teacher") return room && /^[A-Z]{4}$/.test(room) ? teacherApp(room) : teacherJoin();
+  landing();
+}
+addEventListener("hashchange", () => location.reload());
+
+function landing() {
+  $("#root").className = "screen";
+  $("#root").innerHTML = `<div class="center"><div class="panel">
+    <span class="logo">P.LINGUA</span>
+    <h1>Friendship <em>Rescue</em></h1>
+    <p class="lede">A chat story for A2 English. Anna is upset with Kate. Choose the right words and save the friendship!</p>
+    <div class="roles">
+      <button class="btn primary role" id="goS"><span class="emo">📱</span><b>I'm the student</b><small>Play as Kate</small></button>
+      <button class="btn yellow role" id="goT"><span class="emo">🧑‍🏫</span><b>I'm the teacher</b><small>Watch the game live</small></button>
+    </div></div></div>`;
+  $("#goS").onclick = () => { location.hash = "student"; };
+  $("#goT").onclick = () => { location.hash = "teacher"; };
+}
+
+/* =====================================================================
+   STUDENT
+   ===================================================================== */
+let S = null, CTL = {}, ROOM = "", token = 0, paused = false, ruOn = ls.get("ru", false), lastHint = null;
+
+function studentJoin(err) {
+  $("#root").className = "screen";
+  const name = ls.get("name", ""), code = ls.get("code", "");
+  $("#root").innerHTML = `<div class="center"><form class="panel" id="joinF" novalidate>
+    <span class="logo">P.LINGUA</span>
+    <h1>Friendship <em>Rescue</em></h1>
+    <div class="preview" aria-hidden="true">
+      <div class="bub them">Hi. I saw your photos from the concert. 😒</div>
+      <div class="bub me">Uh-oh… 😬</div>
+    </div>
+    <p class="lede">You are <b>Kate</b>. Your close friend Anna is upset. <b>Write your own replies</b> in English: Anna understands what you mean. Keep the ❤️ meter high! Stuck? Tap 💡 for ideas.</p>
+    <div class="field"><label for="nm">Your name</label><input id="nm" autocomplete="given-name" maxlength="24" value="${esc(name)}" required></div>
+    <div class="field"><label for="cd">Room code (4 letters from your teacher)</label><input id="cd" class="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(code)}" required></div>
+    <label class="toggle"><input type="checkbox" id="bon" ${ls.get("bonus", true) ? "checked" : ""}> Bonus scenes (2 extra chats)</label>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}
+    <button class="btn primary wide" type="submit">Start the chat →</button>
+  </form></div>`;
+  $("#cd").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); });
+  $("#joinF").addEventListener("submit", async e => {
+    e.preventDefault();
+    const n = $("#nm").value.trim(), c = $("#cd").value.trim().toUpperCase();
+    if (!n) return studentJoin("Please type your name.");
+    if (!/^[A-Z]{4}$/.test(c)) return studentJoin("The room code has 4 letters, for example ABCD.");
+    ls.set("name", n); ls.set("code", c); ls.set("bonus", $("#bon").checked);
+    $("#joinF button[type=submit]").disabled = true; $("#joinF button[type=submit]").textContent = "Connecting…";
+    await startStudent(n, c, $("#bon").checked);
+  });
+}
+
+function newState(name, code, bonus, prev) {
+  let order = STORY.scenes.map(s => s.id);
+  if (bonus && STORY.bonus.length) {
+    const gaps = shuffle([1, 2, 3, 4].filter(g => g < order.length)).slice(0, STORY.bonus.length).sort((a, b) => b - a);
+    const bs = shuffle(STORY.bonus.map(b => b.id));
+    gaps.forEach((g, i) => order.splice(g, 0, bs[i]));
+  }
+  const optOrder = {}; order.forEach(id => { optOrder[id] = shuffle(ALL_SCENES[id].options.map(o => o.id)); });
+  return { v: 1, name, code, bonus, run: (prev?.run || 0) + 1, order, optOrder, step: 0, phase: "anna", meter: STORY.startMeter,
+    history: [], shownAt: 0, ending: null, hitZero: false, startedAt: Date.now(), endedAt: 0,
+    resetAck: prev?.resetAck ?? null, updatedAt: Date.now() };
+}
+function save() { S.updatedAt = Date.now(); STORE.set("rooms/" + ROOM, JSON.parse(JSON.stringify(S))); }
+
+async function startStudent(name, code, bonus) {
+  ROOM = code;
+  await getStore();
+  const [existing, ctl] = await Promise.all([STORE.get("rooms/" + code), STORE.get("ctl/" + code)]);
+  CTL = ctl || {};
+  lastHint = CTL.hint?.id ?? null;
+  if (existing && existing.v === 1 && existing.name && existing.name.toLowerCase() === name.toLowerCase() && existing.order) {
+    S = existing; // reconnect: restore where we were
+  } else {
+    S = newState(name, code, bonus, existing && { run: existing.run, resetAck: null });
+    S.resetAck = CTL.reset?.id ?? null;
+    save();
+  }
+  paused = !!CTL.paused;
+  renderStudentShell();
+  STORE.watch("ctl/" + code, onCtl, st => { if (st === "error") toast("<span>⚠️</span><span>Lost connection to the teacher. Your game still works.</span>"); });
+  runFromState(true);
+}
+
+function onCtl(c) {
+  c = c || {}; CTL = c;
+  if (!!c.paused !== paused) { paused = !!c.paused; applyPause(); if (paused) toast(`<span>⏸</span><span><b>PAUSED</b>Your teacher paused the game.</span>`, 3500); }
+  if (c.hint && c.hint.id !== lastHint) { lastHint = c.hint.id; SND.msg(); toast(`<span>💡</span><span><b>TEACHER HINT</b>${esc(c.hint.text)}</span>`, 8000); }
+  if (c.reset && c.reset.id !== S.resetAck) {
+    S.resetAck = c.reset.id; toast(`<span>🔄</span><span><b>NEW START</b>Your teacher restarted the story.</span>`, 4000);
+    restart();
+  }
+}
+
+function renderStudentShell() {
+  $("#root").className = "screen";
+  $("#root").innerHTML = `<main class="app" id="app">
+    <div class="topbar"><span class="logo">P.LINGUA</span>
+      <div class="tools">
+        <button class="chip-btn" id="ruT" aria-pressed="${ruOn}" title="Show Russian hints under the options">RU hints</button>
+        <button class="chip-btn" id="muT" aria-pressed="${!muted}" aria-label="Sound">${muted ? "🔇" : "🔊"}</button>
+      </div></div>
+    <div class="chathead"><div class="avatar" id="av" aria-hidden="true">${mood(S.meter)}</div>
+      <div class="who"><b>Anna</b><small id="st">online</small></div>
+      <span class="scene-tag" id="sc"></span></div>
+    <div class="meterwrap" role="group" aria-label="Friendship meter">
+      <span class="heart" id="hrt" aria-hidden="true">❤️</span>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="mbar"><i id="mfill"></i></div>
+      <span class="meter-num" id="mnum"></span>
+      <span class="delta" id="dl" aria-live="polite"></span>
+    </div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="dock" id="dock"></div>
+  </main>`;
+  $("#ruT").onclick = () => { ruOn = !ruOn; ls.set("ru", ruOn); $("#ruT").setAttribute("aria-pressed", ruOn); document.querySelectorAll(".idea .ru, .why .ruw").forEach(e => e.hidden = !ruOn); };
+  $("#muT").onclick = () => { muted = !muted; ls.set("muted", muted); $("#muT").setAttribute("aria-pressed", !muted); $("#muT").textContent = muted ? "🔇" : "🔊"; };
+  setMeter(S.meter, false);
+}
+function setMeter(v, animate = true) {
+  const f = $("#mfill"); if (!f) return;
+  f.style.width = v + "%"; f.classList.toggle("low", v < 30); f.classList.toggle("high", v >= 75);
+  $("#mnum").textContent = v; $("#mbar").setAttribute("aria-valuenow", v); $("#av").textContent = mood(v);
+  if (animate) { const h = $("#hrt"); h.classList.remove("beat"); void h.offsetWidth; h.classList.add("beat"); }
+}
+function sceneLabel() {
+  const n = Math.min(S.step + 1, S.order.length);
+  $("#sc").textContent = S.phase === "ended" ? "The end" : `Scene ${n}/${S.order.length + 1}`;
+}
+function scrollChat() { const c = $("#chat"); if (c) c.scrollTo({ top: c.scrollHeight, behavior: reduced ? "auto" : "smooth" }); }
+function addBubble(html, cls) { const d = document.createElement("div"); d.className = "bub " + cls; d.innerHTML = html + `<span class="t">${timeNow()}</span>`; $("#chat").appendChild(d); scrollChat(); return d; }
+function addEl(cls, html) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; $("#chat").appendChild(d); scrollChat(); return d; }
+function showFix(i) { return i.fix && norm(i.fix) !== norm(i.text); }
+function whyHtml(i, teacher) {
+  return `<b>${TAGICON[i.tag]} ${TAGWORD[i.tag]}${teacher && i.delta ? ` ${i.delta > 0 ? "+" : "−"}${Math.abs(i.delta)}` : ""}</b><span>
+    <span>Why? ${esc(i.why)}</span>
+    ${i.ru ? `<span class="ruw" ${ruOn || teacher ? "" : "hidden"}>🇷🇺 ${esc(i.ru)}</span>` : ""}
+    ${showFix(i) ? `<span class="fix">✏️ Better: <i>${esc(i.fix)}</i></span>` : ""}</span>`;
+}
+
+function typingStart() {
+  $("#st").textContent = "typing…"; $("#st").classList.add("typing");
+  const t = addEl("typingb", "<i></i><i></i><i></i>"); t.setAttribute("aria-label", "Anna is typing");
+  return () => { t.remove(); const st = $("#st"); if (st) { st.textContent = "online"; st.classList.remove("typing"); } };
+}
+async function typing(ms, my) {
+  const stop = typingStart();
+  await sleep(reduced ? 200 : ms);
+  stop();
+  return my === token;
+}
+
+function renderHistoryInstant() {
+  const c = $("#chat"); c.innerHTML = `<div class="day">Today</div>`;
+  let prev = null;
+  S.history.forEach(h => {
+    const sc = ALL_SCENES[h.scene], i = hInfo(h); if (!sc) return;
+    if (h.step == null || h.step !== prev) addBubble(markVocab(sc.anna, true), "them");
+    prev = h.step;
+    addBubble(markVocab(i.text, true), "me");
+    if (i.reply) addBubble(markVocab(i.reply, true), "them");
+    addEl("why " + i.tag, whyHtml(i));
+  });
+}
+
+async function runFromState(instant) {
+  const my = ++token;
+  renderHistoryInstant(); setMeter(S.meter, false); sceneLabel();
+  if (S.phase === "ended") { await showEnding(my, true); return; }
+  if (!instant) await sleep(300);
+  playStep(my);
+}
+
+async function playStep(my) {
+  if (my !== token) return;
+  sceneLabel();
+  if (S.step >= S.order.length) return finish(my, false);
+  const sc = ALL_SCENES[S.order[S.step]];
+  const last = S.history[S.history.length - 1];
+  if (!(last && last.step === S.step)) { // Anna's scene message not on screen yet
+    $("#dock").innerHTML = `<div class="waitline">Anna is writing…</div>`;
+    S.phase = "anna";
+    if (!(await typing(900 + Math.min(1600, sc.anna.length * 22), my))) return;
+    addBubble(markVocab(sc.anna, true), "them"); SND.msg();
+  }
+  S.phase = "choosing"; S.shownAt = Date.now(); S.draft = ""; save();
+  renderComposer(sc, my);
+}
+
+let draftT = null;
+function renderComposer(sc, my) {
+  const ids = S.optOrder[sc.id] || sc.options.map(o => o.id);
+  const opts = ids.map(id => sc.options.find(o => o.id === id)).filter(Boolean);
+  $("#dock").innerHTML = `<div class="paused-note" id="pn" hidden>⏸ Your teacher paused the game. Wait a moment…</div>
+    <div class="ideas" id="ideas" hidden><p>Ideas: tap one, then change it or send it. Careful, not all ideas are good!</p>
+      ${opts.map((o, i) => `<button type="button" class="idea" data-i="${i}"><span>${markVocab(o.text, false)}</span><span class="ru" ${ruOn ? "" : "hidden"}>${esc(o.ru)}</span></button>`).join("")}</div>
+    <form class="composer" id="cmp" autocomplete="off">
+      <button type="button" class="roundb idb" id="ideasB" aria-expanded="false" aria-controls="ideas" title="Show ideas">💡</button>
+      <textarea id="msg" rows="1" maxlength="240" placeholder="Write to Anna in English…" aria-label="Your message to Anna"></textarea>
+      <button class="roundb send" id="sendB" type="submit" aria-label="Send">➤</button>
+    </form>
+    <div class="dock-foot"><span id="mode">${esc(modeText)}</span><span>Enter = send</span></div>`;
+  const ta = $("#msg");
+  const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight + 4) + "px"; };
+  $("#ideasB").onclick = () => { const box = $("#ideas"), open = box.hidden; box.hidden = !open; $("#ideasB").setAttribute("aria-expanded", open); scrollChat(); };
+  $("#ideas").querySelectorAll(".idea").forEach(b => b.onclick = () => { ta.value = opts[+b.dataset.i].text; grow(); ta.focus(); ta.dispatchEvent(new Event("input")); });
+  ta.addEventListener("input", () => {
+    grow(); clearTimeout(draftT);
+    draftT = setTimeout(() => { if (S.phase === "choosing" && my === token && S.draft !== ta.value.trim()) { S.draft = ta.value.trim().slice(0, 240); save(); } }, 1200);
+  });
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cmp").requestSubmit(); } });
+  $("#cmp").addEventListener("submit", e => { e.preventDefault(); sendReply(sc, ta.value, opts, my); });
+  applyPause();
+  modeLabel();
+  if (matchMedia("(pointer:fine)").matches) ta.focus({ preventScroll: true });
+}
+function applyPause() {
+  ["#msg", "#sendB", "#ideasB"].forEach(s => { const el = $(s); if (el) el.disabled = paused; });
+  document.querySelectorAll(".idea").forEach(b => b.disabled = paused);
+  const pn = $("#pn"); if (pn) pn.hidden = !paused;
+}
+
+async function sendReply(sc, raw, opts, my) {
+  if (paused || my !== token || S.phase !== "choosing") return;
+  const text = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 240);
+  if (!text) { $("#msg").focus(); return; }
+  clearTimeout(draftT);
+  const ms = Date.now() - (S.shownAt || Date.now());
+  S.phase = "judging"; S.draft = ""; save();
+  $("#dock").innerHTML = `<div class="waitline">Anna is reading your message…</div>`;
+  addBubble(markVocab(text, true), "me"); SND.send();
+  await sleep(250);
+  const stop = typingStart();
+  const [j] = await Promise.all([judge(sc, text), sleep(reduced ? 200 : 1100)]);
+  stop();
+  if (my !== token) return;
+  const idea = opts.some(o => norm(o.text) === norm(text));
+  S.meter = clamp(S.meter + j.delta);
+  if (S.meter <= 0) S.hitZero = true;
+  S.history.push({ step: S.step, scene: sc.id, text, tag: j.tag, delta: j.delta, why: j.why, ru: j.ru, fix: j.fix, reply: j.reply, ai: j.ai, idea, ms, at: Date.now(), meterAfter: S.meter });
+  if (j.tag !== "unclear") S.step++;
+  save();
+  addBubble(markVocab(j.reply, true), "them"); SND.msg();
+  await sleep(450); if (my !== token) return;
+  if (j.delta) meterFx(0, j.delta);
+  await sleep(350); if (my !== token) return;
+  addEl("why " + j.tag, whyHtml(j));
+  await sleep(reduced ? 300 : (showFix(j) ? 2400 : 1500)); if (my !== token) return;
+  if (S.hitZero) return finish(my, true);
+  playStep(my);
+}
+
+function meterFx(real, delta) {
+  setMeter(S.meter);
+  const dl = $("#dl"); dl.textContent = (delta > 0 ? "+" : "−") + Math.abs(delta);
+  dl.className = "delta " + (delta > 0 ? "up" : "down"); void dl.offsetWidth; dl.classList.add("show");
+  const r = $("#hrt").getBoundingClientRect();
+  if (delta > 0) { SND.up(); burst(r.left + 140, r.top, ["💗", "✨", "💖", "✨"], 9); }
+  else { SND.down(); burst(r.left + 10, r.top, ["💔"], 1, "fall"); if (!reduced) { const a = $("#app"); a.classList.remove("shake"); void a.offsetWidth; a.classList.add("shake"); } if (navigator.vibrate) try { navigator.vibrate(120); } catch {} }
+}
+
+async function finish(my, hitZero) {
+  S.ending = endingFor(S.meter, hitZero || S.hitZero); S.phase = "ended"; S.endedAt = Date.now(); save();
+  sceneLabel();
+  await showEnding(my, false);
+}
+
+async function showEnding(my, instant) {
+  const e = STORY.endings[S.ending];
+  $("#dock").innerHTML = "";
+  if (S.ending === "hysterics") {
+    if (!instant) { if (!(await typing(1500, my))) return; }
+    addBubble(esc(e.anna), "them caps"); if (!instant) { SND.boom(); await sleep(900); }
+    addBubble("😡🤬😤💢😡🤬😤💢😡🤬😤💢", "them emoji"); if (!instant) await sleep(900);
+    addEl("sys", "🚫 Anna blocked you");
+    $("#st").textContent = "blocked"; $("#st").style.color = "var(--bad)";
+    if (!instant) await sleep(800);
+    if (my !== token) return;
+    showBlocked(my);
+  } else {
+    if (!instant) { if (!(await typing(1200, my))) return; }
+    addBubble(markVocab(e.anna, true), "them");
+    if (!instant) { await sleep(700); if (S.ending === "best") { SND.win(); confetti(); } else SND.msg(); await sleep(600); }
+    if (my !== token) return;
+    showFinal(my);
+  }
+}
+
+function showBlocked(my) {
+  const b = document.createElement("div"); b.className = "blocked"; b.id = "blk"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Account blocked");
+  b.innerHTML = `<div class="inner"><div class="crack" aria-hidden="true"><span class="l">❤️</span><span class="r">❤️</span></div>
+    <span class="stamp">ACCOUNT BLOCKED</span><h2>HYSTERICS 🤯</h2>
+    <p>Anna has blocked Kate.<br>Reason: <b>too much drama</b>.</p>
+    <p style="font-size:14px">Tip: kind words like <i>sorry for</i>, <i>listen to</i>, <i>we should…</i> keep a friendship safe.</p>
+    <button class="btn yellow" id="seeR">See my results</button></div>`;
+  document.body.appendChild(b); SND.boom();
+  $("#seeR").focus(); $("#seeR").onclick = () => { b.remove(); showFinal(my); };
+}
+
+function wordsHtml(used) {
+  const core = VOCAB.filter(v => !v.bonus), bonus = VOCAB.filter(v => v.bonus && used.has(v.key));
+  return `<ul class="words">${core.map(v => `<li class="${used.has(v.key) ? "on" : ""}"><span class="mk">${used.has(v.key) ? "✓" : "·"}</span>${esc(v.key)}</li>`).join("")}</ul>` +
+    (bonus.length ? `<p class="muted">Bonus words: ${bonus.map(v => "<b>" + esc(v.key) + "</b>").join(", ")}</p>` : "");
+}
+
+function showFinal(my) {
+  document.querySelectorAll(".sheet-back").forEach(x => x.remove());
+  const e = STORY.endings[S.ending], used = usedWords(S.history);
+  const coreUsed = VOCAB.filter(v => !v.bonus && used.has(v.key)).length;
+  const good = S.history.filter(h => h.tag === "good").length;
+  const back = document.createElement("div"); back.className = "sheet-back";
+  back.innerHTML = `<section class="sheet" role="dialog" aria-label="Your result">
+    <div class="end-title end-${S.ending}">${esc(e.title)}</div>
+    <p class="lede" style="text-align:center">${esc(e.line)}</p>
+    <div class="score"><span>Friendship meter<br><small class="muted">${good} good replies of ${S.history.filter(h => h.tag !== "unclear").length}</small></span><strong>${S.meter}<small style="font-size:18px">/100</small></strong></div>
+    <div><h3 style="font-size:14px;margin-bottom:8px">Target words you used: ${coreUsed}/12</h3>${wordsHtml(used)}</div>
+    <div class="row"><button class="btn primary" style="flex:1" id="again">Play again ↻</button><button class="btn" id="seeChat">See the chat</button></div>
+  </section>`;
+  document.body.appendChild(back);
+  $("#again").focus();
+  $("#again").onclick = () => { back.remove(); restart(); };
+  $("#seeChat").onclick = () => { back.remove(); $("#dock").innerHTML = `<button class="btn primary wide" id="again2">Play again ↻</button>`; $("#again2").onclick = restart; };
+}
+
+function restart() {
+  token++;
+  document.querySelectorAll(".sheet-back,#blk").forEach(x => x.remove());
+  const ack = S.resetAck; S = newState(S.name, S.code, ls.get("bonus", true), S); S.resetAck = ack; save();
+  $("#st") && ($("#st").style.color = "");
+  runFromState(false);
+}
+
+/* =====================================================================
+   TEACHER
+   ===================================================================== */
+function teacherJoin(err) {
+  $("#root").className = "screen";
+  const gen = () => Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("");
+  const def = ls.get("tcode", "") || gen();
+  $("#root").innerHTML = `<div class="center"><form class="panel" id="tf" novalidate>
+    <span class="logo">P.LINGUA</span>
+    <h1>Teacher <em>view</em></h1>
+    <p class="lede">Choose a 4-letter room code. Give it to your student: they open this page, choose <b>I'm the student</b> and type the code.</p>
+    <div class="field"><label for="tc">Room code</label><input id="tc" class="code" maxlength="4" value="${esc(def)}" autocomplete="off"></div>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}
+    <div class="row"><button class="btn yellow" type="submit" style="flex:1">Open the live view →</button><button class="btn" type="button" id="newc">New code</button></div>
+  </form></div>`;
+  $("#tc").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); });
+  $("#newc").onclick = () => { $("#tc").value = gen(); };
+  $("#tf").onsubmit = e => { e.preventDefault(); const c = $("#tc").value; if (!/^[A-Z]{4}$/.test(c)) return teacherJoin("Use 4 letters, for example ABCD."); ls.set("tcode", c); location.hash = "teacher-" + c; };
+}
+
+let T = { state: null, ctl: {}, notes: "", room: "" }, tTick = null;
+async function teacherApp(room) {
+  T.room = room;
+  $("#root").className = "screen";
+  $("#root").innerHTML = `<div class="tapp">
+    <header class="tbar"><span class="logo">P.LINGUA</span><h1>Friendship Rescue · live</h1>
+      <span class="roomcode" title="Room code">${esc(room)}</span>
+      <span class="status"><span class="dot" id="tdot"></span><span id="tstat">Connecting…</span></span></header>
+    <div class="tgrid">
+      <section class="card mirror" aria-label="Student screen mirror">
+        <div class="chathead"><div class="avatar" id="tav">🙂</div><div class="who"><b>Anna ↔ <span id="tname">Kate</span></b><small id="tsub">waiting</small></div><span class="scene-tag" id="tscene">—</span></div>
+        <div class="meterwrap"><span class="heart">❤️</span><div class="meter"><i id="tfill" style="width:60%"></i></div><span class="meter-num" id="tnum">60</span></div>
+        <div class="chat" id="tchat"></div>
+      </section>
+      <div class="tcol">
+        <section class="card" id="trep" hidden></section>
+        <section class="card"><h2>Controls</h2>
+          <div class="ctrls"><button class="btn yellow" id="tpause">⏸ Pause</button><button class="btn" id="treset">🔄 Reset story</button></div>
+          <div class="hintrow"><input id="thint" maxlength="120" placeholder="Type a hint for the student…" aria-label="Hint text"><button class="btn blue" id="tsend">Send hint</button></div>
+          <div class="presets" id="tpre">${["Try \"I'm sorry for…\"", "Use \"We should…\"", "Be calm and kind 🙂", "Good friends listen first", "Think: is it good, risky or bad?"].map(p => `<button type="button">${esc(p)}</button>`).join("")}</div>
+          <p class="muted" id="tctlmsg"></p>
+        </section>
+        <section class="card"><h2>Live stats</h2><div class="stats" id="tstats"></div></section>
+        <section class="card"><h2>Decision timeline</h2><div class="tl" id="ttl"><p class="muted">Times appear after each choice.</p></div></section>
+        <section class="card"><h2>Target words used</h2><div class="chips" id="twords"></div></section>
+        <section class="card"><h2>Language corrections</h2><div id="tfix"><p class="muted">Grammar fixes for the student's messages appear here.</p></div></section>
+        <section class="card"><h2>Teacher notes</h2><textarea id="tnotes" placeholder="Notes for this lesson (saved automatically)"></textarea><p class="muted" id="tnsaved"></p></section>
+      </div>
+    </div></div>`;
+  await getStore();
+  $("#tstat").textContent = STORE.mode === "live" ? "Connected" : "Same-device mode";
+  const n = await STORE.get("notes/" + room); $("#tnotes").value = (n && n.text) || ls.get("notes." + room, "");
+  let nt = null;
+  $("#tnotes").addEventListener("input", () => { clearTimeout(nt); $("#tnsaved").textContent = "Saving…"; nt = setTimeout(() => { const v = $("#tnotes").value; ls.set("notes." + room, v); STORE.set("notes/" + room, { text: v, at: Date.now() }); $("#tnsaved").textContent = "Saved " + timeNow(); }, 800); });
+  $("#tpause").onclick = () => writeCtl({ paused: !T.ctl.paused });
+  let armed = false, at = null;
+  $("#treset").onclick = () => {
+    if (!armed) { armed = true; $("#treset").textContent = "Tap again to reset"; $("#treset").classList.add("primary"); at = setTimeout(() => { armed = false; $("#treset").textContent = "🔄 Reset story"; $("#treset").classList.remove("primary"); }, 3000); return; }
+    clearTimeout(at); armed = false; $("#treset").textContent = "🔄 Reset story"; $("#treset").classList.remove("primary");
+    writeCtl({ reset: { id: rid(), at: Date.now() }, paused: false }); flashMsg("Reset sent. The student starts again from Scene 1.");
+  };
+  const send = () => { const v = $("#thint").value.trim(); if (!v) return; writeCtl({ hint: { id: rid(), text: v, at: Date.now() } }); $("#thint").value = ""; flashMsg("Hint sent: " + v); };
+  $("#tsend").onclick = send; $("#thint").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+  $("#tpre").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("#thint").value = b.textContent; $("#thint").focus(); } });
+  STORE.watch("ctl/" + room, c => { T.ctl = c || {}; $("#tpause").textContent = T.ctl.paused ? "▶ Unpause" : "⏸ Pause"; $("#tpause").classList.toggle("mint", !!T.ctl.paused); $("#tpause").classList.toggle("yellow", !T.ctl.paused); renderTeacher(); });
+  STORE.watch("rooms/" + room, s => { T.state = s; renderTeacher(); }, st => {
+    $("#tdot").classList.toggle("live", st === "live");
+    $("#tstat").textContent = st === "live" ? (STORE.mode === "live" ? "Live" : "Same-device mode") : st === "slow" ? "Still connecting…" : "Connection lost. Reload the page.";
+  });
+  clearInterval(tTick); tTick = setInterval(tickThinking, 1000);
+}
+function flashMsg(t) { $("#tctlmsg").textContent = t; }
+function writeCtl(patch) { T.ctl = { ...T.ctl, ...patch }; STORE.set("ctl/" + T.room, T.ctl); $("#tpause").textContent = T.ctl.paused ? "▶ Unpause" : "⏸ Pause"; renderTeacher(); }
+
+let lastRenderKey = "";
+function renderTeacher() {
+  const s = T.state, chat = $("#tchat"); if (!chat) return;
+  if (!s || !s.order) {
+    const link = location.origin + "/?role=student";
+    chat.innerHTML = `<div class="empty"><span style="font-size:40px">📱</span><b>Waiting for the student…</b><span>Send the student this link and the code <b>${esc(T.room)}</b>:</span>
+      <span class="roomcode" style="letter-spacing:0;font-size:13px;user-select:all">${esc(link)}</span>
+      <button class="btn" id="tcopylink">Copy link</button></div>`;
+    $("#tcopylink").onclick = () => { navigator.clipboard?.writeText(`${link}  (code: ${T.room})`).then(() => { $("#tcopylink").textContent = "Copied ✓"; }, () => {}); };
+    $("#tstats").innerHTML = ""; $("#twords").innerHTML = VOCAB.filter(v => !v.bonus).map(v => `<span class="wchip">${esc(v.key)}</span>`).join(""); $("#trep").hidden = true;
+    return;
+  }
+  $("#tname").textContent = s.name || "Kate";
+  $("#tfill").style.width = s.meter + "%"; $("#tfill").classList.toggle("low", s.meter < 30); $("#tfill").classList.toggle("high", s.meter >= 75);
+  $("#tnum").textContent = s.meter; $("#tav").textContent = mood(s.meter);
+  const total = s.order.length + 1;
+  $("#tscene").textContent = s.phase === "ended" ? "Ended" : `Scene ${Math.min(s.step + 1, s.order.length)}/${total}`;
+  $("#tsub").textContent = T.ctl.paused ? "⏸ paused by you" : s.phase === "ended" ? "story finished" : s.phase === "choosing" ? (s.draft ? "typing a reply…" : "thinking about a reply…") : s.phase === "judging" ? "message sent" : "reading Anna's message";
+
+  const key = JSON.stringify([s.run, s.history.length, s.phase, s.step, s.ending, s.draft || ""]);
+  if (key !== lastRenderKey) {
+    lastRenderKey = key;
+    let h = `<div class="day">Run ${s.run} · ${esc(s.name)}</div>`, prev = null;
+    s.history.forEach(x => {
+      const sc = ALL_SCENES[x.scene], i = hInfo(x); if (!sc) return;
+      if (x.step == null || x.step !== prev) h += `<div class="bub them">${markVocab(sc.anna, true)}</div>`;
+      prev = x.step;
+      h += `<div class="bub me">${markVocab(i.text, true)}</div>
+        ${i.reply ? `<div class="bub them">${markVocab(i.reply, true)}</div>` : ""}
+        <div class="why ${i.tag}">${whyHtml(i, true)}</div>
+        <div class="day">${fmtS(x.ms)}${x.ai === false ? " · simple mode" : x.ai ? " · 🤖 AI judged" : ""}${x.idea ? " · 💡 used an idea" : ""}</div>`;
+    });
+    if (s.phase !== "ended" && s.step < s.order.length) {
+      const sc = ALL_SCENES[s.order[s.step]];
+      const shown = s.history.length && s.history[s.history.length - 1].step === s.step;
+      if (s.phase === "choosing" || s.phase === "judging") {
+        if (!shown) h += `<div class="bub them">${markVocab(sc.anna, true)}</div>`;
+        if (s.phase === "choosing") {
+          const ids = s.optOrder[sc.id] || sc.options.map(o => o.id);
+          h += `<div class="ghost-opts" aria-label="Ideas the student can open"><div><b>💡 Ideas on the student's screen:</b></div>${ids.map(id => { const o = sc.options.find(z => z.id === id); return `<div>${esc(o.text)} <span class="tag ${o.tag}">${TAGICON[o.tag]} ${o.delta > 0 ? "+" : "−"}${Math.abs(o.delta)}</span></div>`; }).join("")}</div>`;
+          if (s.draft) h += `<div class="bub me draft" aria-label="Student is typing">✍️ ${esc(s.draft)}</div>`;
+          h += `<div class="thinking" id="tthink">⏱ thinking…</div>`;
+        } else h += `<div class="thinking">🤖 Anna is reading the message…</div>`;
+      } else h += `<div class="typingb"><i></i><i></i><i></i></div>`;
+    }
+    if (s.phase === "ended" && s.ending) {
+      const e = STORY.endings[s.ending];
+      if (s.ending === "hysterics") h += `<div class="bub them caps">${esc(e.anna)}</div><div class="bub them emoji">😡🤬😤💢😡🤬😤💢😡🤬😤💢</div><div class="sys">🚫 Anna blocked Kate</div>`;
+      else h += `<div class="bub them">${markVocab(e.anna, true)}</div>`;
+      h += `<div class="end-title end-${s.ending}" style="align-self:stretch">${esc(e.title)}</div>`;
+    }
+    chat.innerHTML = h; chat.scrollTop = chat.scrollHeight;
+  }
+  tickThinking();
+
+  // stats
+  const hs = s.history, cnt = t => hs.filter(x => x.tag === t).length;
+  const avg = hs.length ? hs.reduce((a, x) => a + x.ms, 0) / hs.length : 0;
+  $("#tstats").innerHTML = [["Meter", s.meter], ["Scene", s.phase === "ended" ? "End" : `${Math.min(s.step + 1, s.order.length)}/${total}`], ["Avg time", hs.length ? fmtS(avg) : "—"],
+    ["✅ Good", cnt("good")], ["⚠️ Risky", cnt("risky")], ["❌ Bad", cnt("bad")]].map(([k, v]) => `<div class="stat"><small>${k}</small><b>${esc(v)}</b></div>`).join("");
+  // timeline
+  if (hs.length) {
+    const max = Math.max(...hs.map(x => x.ms), 1), slow = Math.max(10000, avg * 1.6);
+    $("#ttl").innerHTML = hs.map((x, i) => `<div class="tl-row ${x.ms >= slow ? "slow" : ""}" title="${x.ms >= slow ? "Long hesitation" : ""}"><span>S${(x.step ?? i) + 1}${x.scene.startsWith("b") ? "★" : ""}</span><span class="bar"><i style="width:${Math.max(4, x.ms / max * 100)}%"></i></span><span>${fmtS(x.ms)}</span><span>${TAGICON[x.tag] || ""}</span></div>`).join("") +
+      `<p class="muted">Orange = long hesitation (over ${fmtS(slow)}). ★ = bonus scene. ❓ = Anna didn't understand, the student tried again.</p>`;
+  } else $("#ttl").innerHTML = `<p class="muted">Times appear after each message.</p>`;
+  const fixes = hs.map(hInfo).filter(showFix);
+  $("#tfix").innerHTML = fixes.length ? `<ul class="fixlist">${fixes.map(i => `<li><s>${esc(i.text)}</s><br>✏️ ${esc(i.fix)}</li>`).join("")}</ul>` : `<p class="muted">No grammar fixes yet.</p>`;
+  // words
+  const used = usedWords(hs);
+  $("#twords").innerHTML = VOCAB.filter(v => !v.bonus || used.has(v.key)).map(v => `<span class="wchip ${used.has(v.key) ? "on" : ""}">${used.has(v.key) ? "✓ " : ""}${esc(v.key)}${v.bonus ? " ★" : ""}</span>`).join("");
+  // report
+  const rep = $("#trep");
+  if (s.phase === "ended" && s.ending) {
+    const e = STORY.endings[s.ending], coreUsed = VOCAB.filter(v => !v.bonus && used.has(v.key)).length;
+    const dur = (s.endedAt || Date.now()) - s.startedAt, slowest = hs.reduce((a, x, i) => x.ms > (a?.ms || 0) ? { ...x, i } : a, null);
+    const text = `Friendship Rescue — ${s.name} (room ${T.room})\nEnding: ${e.title}\nFinal meter: ${s.meter}/100\nMessages: ${cnt("good")} good, ${cnt("risky")} risky, ${cnt("bad")} bad, ${cnt("unclear")} unclear\nTarget words used: ${coreUsed}/12 (${[...used].join(", ") || "none"})\nTotal time: ${fmtS(dur)}, average decision ${fmtS(avg)}` + (slowest ? `\nLongest hesitation: scene ${(slowest.step ?? slowest.i) + 1} (${fmtS(slowest.ms)})` : "") +
+      `\n\nStudent's messages:\n` + hs.map(hInfo).map(i => `- ${i.text} [${i.tag}]` + (showFix(i) ? `\n  better: ${i.fix}` : "")).join("\n");
+    rep.hidden = false;
+    rep.innerHTML = `<h2>Final report</h2><div class="end-title end-${s.ending}">${esc(e.title)}</div>
+      <div class="report"><div class="stats"><div class="stat"><small>Final meter</small><b>${s.meter}</b></div><div class="stat"><small>Words</small><b>${coreUsed}/12</b></div><div class="stat"><small>Total time</small><b>${fmtS(dur)}</b></div></div>
+      ${slowest ? `<p class="muted">Longest hesitation: scene ${(slowest.step ?? slowest.i) + 1} (${fmtS(slowest.ms)}): “${esc(ALL_SCENES[slowest.scene].anna)}”</p>` : ""}
+      ${wordsHtml(used)}
+      <button class="btn" id="tcopy">Copy report</button></div>`;
+    $("#tcopy").onclick = () => { const done = () => { $("#tcopy").textContent = "Copied ✓"; }; try { navigator.clipboard.writeText(text).then(done, () => { $("#tnotes").value += "\n\n" + text; $("#tcopy").textContent = "Added to notes"; }); } catch { $("#tnotes").value += "\n\n" + text; } };
+  } else rep.hidden = true;
+}
+function tickThinking() {
+  const el = $("#tthink"), s = T.state; if (!el || !s || s.phase !== "choosing") return;
+  const sec = Math.max(0, Math.round((Date.now() - s.shownAt) / 1000));
+  el.textContent = `⏱ ${s.name || "Kate"} is thinking… ${sec}s`;
+  el.style.borderColor = el.style.color = sec >= 10 ? "var(--orange)" : "";
+}
+
+(async function boot() {
+  try {
+    const r = await fetch("/api/story", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    initStory(await r.json());
+  } catch (e) {
+    $("#root").innerHTML = `<div class="center"><div class="panel"><span class="logo">P.LINGUA</span><h1>Can't load the story</h1><p class="lede">Check your internet connection and reload the page.</p><button class="btn primary" onclick="location.reload()">Reload</button></div></div>`;
+    console.error(e); return;
+  }
+  route();
+})();
+})();
+</script>
+
+</body>
+</html>
